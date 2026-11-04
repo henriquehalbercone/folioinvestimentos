@@ -1,0 +1,19 @@
+'use client';
+import { useState } from 'react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { ArrowUpRight, ChartColumnIncreasing } from 'lucide-react';
+import type { Portfolio } from '@/data/types';
+import { getMetrics, getAllocation } from '@/lib/portfolio';
+import { money, number, percent } from '@/lib/format';
+
+export function EvolutionChart({portfolio}:{portfolio:Portfolio}) {
+ const [period,setPeriod]=useState('1A');
+ const data=period==='6M'?portfolio.history.slice(-6):period==='1A'?portfolio.history.slice(-12):portfolio.history;
+ const metrics=getMetrics(portfolio);
+ return <section className="panel evolution-panel"><div className="panel-header"><div><h2>Evolução patrimonial</h2><p>Seu crescimento, mês a mês.</p></div><div className="period-switch" aria-label="Período da evolução">{['6M','1A','Tudo'].map(p=><button key={p} className={period===p?'active':''} onClick={()=>setPeriod(p)} aria-pressed={period===p}>{p}</button>)}</div></div><div className="chart-legend"><span><i style={{background:'#c7c3f3'}}/>Valor aportado</span><span><i style={{background:'#6c60d7'}}/>Lucro / rendimento</span><span className="legend-currency">Valores em R$</span></div><div className="evolution-chart" role="img" aria-label="Gráfico de barras de evolução patrimonial mensal"><ResponsiveContainer width="100%" height="100%"><BarChart data={data} margin={{top:10,right:4,left:-14,bottom:0}} barCategoryGap="35%"><CartesianGrid vertical={false} stroke="#edf0f5" strokeDasharray="3 4"/><XAxis dataKey="month" axisLine={false} tickLine={false} tick={{fill:'#8a94a5',fontSize:11}} dy={8}/><YAxis axisLine={false} tickLine={false} tick={{fill:'#8a94a5',fontSize:10}} tickFormatter={v=>`${number(v/1000)} mil`} width={65}/><Tooltip cursor={{fill:'#f7f7fd'}} contentStyle={{border:'1px solid #e7eaf0',borderRadius:12,fontSize:12}} formatter={(v,name)=>[money(Number(v)),name==='contributed'?'Valor aportado':'Lucro / rendimento']}/><Bar dataKey="contributed" stackId="a" fill="#c7c3f3" maxBarSize={36} isAnimationActive={false}/><Bar dataKey="earnings" stackId="a" fill="#6c60d7" radius={[5,5,0,0]} maxBarSize={36} isAnimationActive={false}/></BarChart></ResponsiveContainer></div><div className="chart-insight"><span className="insight-icon"><ChartColumnIncreasing size={16}/></span><span>Pequenos passos. <strong>Um patrimônio cada vez maior.</strong></span><span className="positive"><ArrowUpRight size={14}/>{percent(metrics.performance,true)} no período</span></div></section>;
+}
+
+export function AllocationChart({portfolio,onMore}:{portfolio:Portfolio;onMore:()=>void}) {
+ const data=getAllocation(portfolio); const metrics=getMetrics(portfolio);
+ return <section className="panel allocation-panel"><div className="panel-header"><div><h2>Distribuição da carteira</h2><p>Equilíbrio em cada escolha.</p></div><button className="icon-button" onClick={onMore} aria-label="Ver detalhes da distribuição"><ArrowUpRight size={18}/></button></div><div className="allocation-donut"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={data} dataKey="value" nameKey="name" innerRadius={69} outerRadius={91} paddingAngle={3} cornerRadius={4} stroke="none" startAngle={90} endAngle={-270} isAnimationActive={false}>{data.map(d=><Cell key={d.name} fill={d.color}/>)}</Pie><Tooltip formatter={v=>money(Number(v))} contentStyle={{borderRadius:12,fontSize:12,borderColor:'#e7eaf0'}}/></PieChart></ResponsiveContainer><div className="donut-center"><span>Total investido</span><strong className="num">{money(metrics.invested)}</strong><small>{portfolio.positions.length} ativos na carteira</small></div></div><div className="allocation-legend">{data.map(d=><div key={d.name}><span><i style={{background:d.color}}/>{d.name==='Fundos Imobiliários'?'Fundos imobiliários':d.name}</span><strong className="num">{percent(d.percent)}</strong></div>)}</div></section>;
+}
