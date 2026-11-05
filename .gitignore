@@ -4,6 +4,7 @@ out/
 *.tsbuildinfo
 *.tar.gz
 .env*
+!.env.example
 *.env
 *.key
 *.pem

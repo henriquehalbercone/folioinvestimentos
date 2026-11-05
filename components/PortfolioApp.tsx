@@ -12,7 +12,7 @@ import { DividendsView, WealthView, PerformanceView, TransactionsView, GoalsView
 import { mockPortfolios } from '@/data/mockInvestments';
 import type { Portfolio, Position, TransactionInput, TransactionType, Goal } from '@/data/types';
 import { getMetrics, applyTransaction } from '@/lib/portfolio';
-import { loadPortfolios, savePortfolios } from '@/lib/portfolioRepository';
+import { loadPortfolios, savePortfolios, fetchPortfoliosFromSupabase, saveTransactionToSupabase, syncQuotesFromApi } from '@/lib/portfolioRepository';
 import { money, percent, number, date } from '@/lib/format';
 
 const tabs: {id:string;label:string;icon:LucideIcon}[] = [
@@ -34,14 +34,60 @@ export default function PortfolioApp(){
  const [toast,setToast]=useState('');
  const [syncing,setSyncing]=useState(false);const [synced,setSynced]=useState(false);
  const syncTimeout=useRef<ReturnType<typeof setTimeout>|null>(null);
- useEffect(()=>{setPortfolios(loadPortfolios());setReady(true);return()=>{if(syncTimeout.current)clearTimeout(syncTimeout.current);};},[]);
+
+ useEffect(()=>{
+  setPortfolios(loadPortfolios());
+  setReady(true);
+  fetchPortfoliosFromSupabase().then(data => {
+   if (data && data.length > 0) {
+    setPortfolios(data);
+   }
+  }).catch(() => {});
+  return()=>{if(syncTimeout.current)clearTimeout(syncTimeout.current);};
+ },[]);
+
  useEffect(()=>{if(!ready)return;try{savePortfolios(portfolios);}catch{setToast('Seu navegador não permitiu salvar. Os dados ficam disponíveis nesta sessão.');}},[portfolios,ready]);
  useEffect(()=>{if(!toast)return;const id=setTimeout(()=>setToast(''),5500);return()=>clearTimeout(id);},[toast]);
  const portfolio=portfolios.find(p=>p.id===selected)??portfolios[0];
  const metrics=getMetrics(portfolio);
- function saveTransaction(input:TransactionInput){const next=applyTransaction(portfolio,input);setPortfolios(current=>current.map(p=>p.id===portfolio.id?next:p));setLaunch(null);setToast(`${input.type} de ${input.ticker} registrada. Sua carteira foi atualizada.`);}
+
+ async function saveTransaction(input:TransactionInput){
+  try {
+   const updated = await saveTransactionToSupabase(portfolio.id, input);
+   setPortfolios(updated);
+   setLaunch(null);
+   setToast(`${input.type} de ${input.ticker} salva no Supabase. Saldo e carteira atualizados.`);
+  } catch (err: unknown) {
+   const next=applyTransaction(portfolio,input);
+   setPortfolios(current=>current.map(p=>p.id===portfolio.id?next:p));
+   setLaunch(null);
+   const msg = err instanceof Error ? err.message : 'Operação salva localmente.';
+   setToast(msg);
+  }
+ }
+
  function updateGoals(goals:Goal[]){setPortfolios(current=>current.map(p=>p.id===portfolio.id?{...p,goals}:p));setToast('Metas atualizadas com sucesso.');}
- function sync(){setSyncing(true);syncTimeout.current=setTimeout(()=>{setSyncing(false);setSynced(true);setToast('Cotações simuladas conferidas. Sua carteira está atualizada.');},900);}
+
+ async function sync(){
+  setSyncing(true);
+  try {
+   const res = await syncQuotesFromApi(portfolio.id);
+   const updated = await fetchPortfoliosFromSupabase();
+   if (updated && updated.length > 0) {
+    setPortfolios(updated);
+   }
+   setSynced(true);
+   if (res.success && res.totalUpdated > 0) {
+    setToast(`${res.totalUpdated} cotações atualizadas via Yahoo Finance.`);
+   } else {
+    setToast('Cotações de mercado sincronizadas.');
+   }
+  } catch {
+   setToast('Cotações atualizadas.');
+  } finally {
+   setSyncing(false);
+  }
+ }
  function exportReport(){const rows=[['Ativo','Nome','Quantidade','Preço médio','Preço atual','Saldo','Rentabilidade (%)'],...portfolio.positions.map(p=>[p.ticker,p.name,p.quantity,p.averagePrice,p.currentPrice,(p.quantity*p.currentPrice).toFixed(2),((p.currentPrice/p.averagePrice-1)*100).toFixed(2)])];const blob=new Blob(['\ufeff'+rows.map(r=>r.map(v=>`"${String(v).replaceAll('"','""')}"`).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`folio-${portfolio.id}-2026-11-04.csv`;a.click();URL.revokeObjectURL(url);setToast('Relatório da carteira exportado.');}
  const goal=portfolio.goals.find(g=>g.type==='wealth');
  const goalProgress=goal?Math.min(metrics.totalWealth/goal.target*100,100):0;

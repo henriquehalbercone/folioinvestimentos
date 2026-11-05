@@ -1,12 +1,13 @@
-import { mockPortfolios } from '@/data/mockInvestments';
-import type { Portfolio } from '@/data/types';
+import { supabase } from './supabase';
+import { assetCatalog, mockPortfolios } from '@/data/mockInvestments';
+import type { AssetClass, Goal, Portfolio, Position, Transaction, TransactionInput } from '@/data/types';
 
 const STORAGE_KEY = 'folio.portfolios.v1';
 const freshMocks = (): Portfolio[] => structuredClone(mockPortfolios);
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 
-/** Adapter boundary: replace these methods with /api/portfolio calls when connecting a backend. */
+/** Carrega carteiras salvas localmente (cache rápido / fallback de testes). */
 export function loadPortfolios(): Portfolio[] {
   if (typeof window === 'undefined') return freshMocks();
   try {
@@ -32,11 +33,217 @@ export function loadPortfolios(): Portfolio[] {
 
 export function savePortfolios(portfolios: Portfolio[]): void {
   if (typeof window === 'undefined') return;
-  // Storage failures propagate so the UI can tell users that this session is temporary.
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(portfolios));
 }
 
 export function resetPortfolios(): Portfolio[] {
   if (typeof window !== 'undefined') window.localStorage.removeItem(STORAGE_KEY);
   return freshMocks();
+}
+
+/** Consulta os dados reais no Supabase e reconstrói as posições dinâmicas das carteiras. */
+export async function fetchPortfoliosFromSupabase(): Promise<Portfolio[]> {
+  try {
+    const { data: dbPortfolios, error: pError } = await supabase
+      .from('portfolios')
+      .select('*')
+      .order('id');
+
+    if (pError || !dbPortfolios || dbPortfolios.length === 0) {
+      return loadPortfolios();
+    }
+
+    const { data: dbTransactions } = await supabase
+      .from('transactions')
+      .select('*')
+      .order('date', { ascending: true });
+
+    const { data: dbQuotes } = await supabase
+      .from('asset_quotes')
+      .select('*');
+
+    const quotesMap = new Map<string, { current_price: number; daily_change: number; name?: string; asset_class?: string }>();
+    (dbQuotes || []).forEach(q => {
+      quotesMap.set(q.ticker.toUpperCase(), q);
+    });
+
+    const { data: dbGoals } = await supabase
+      .from('goals')
+      .select('*');
+
+    const goalsByPortfolio = new Map<string, Goal[]>();
+    (dbGoals || []).forEach(g => {
+      const list = goalsByPortfolio.get(g.portfolio_id) || [];
+      list.push({
+        id: g.id,
+        title: g.title,
+        type: g.type,
+        target: Number(g.target),
+        deadline: g.deadline,
+        monthlyContribution: Number(g.monthly_contribution ?? 0)
+      });
+      goalsByPortfolio.set(g.portfolio_id, list);
+    });
+
+    const result: Portfolio[] = [];
+
+    for (const p of dbPortfolios) {
+      const baseMock = mockPortfolios.find(m => m.id === p.id) ?? mockPortfolios[0];
+      const pTxs = (dbTransactions || []).filter(t => t.portfolio_id === p.id);
+
+      // Reconstrução precisa das posições agregando as transações
+      const posMap = new Map<string, { quantity: number; costBasis: number }>();
+      for (const tx of pTxs) {
+        const ticker = tx.ticker.trim().toUpperCase();
+        const prev = posMap.get(ticker) ?? { quantity: 0, costBasis: 0 };
+        const gross = Number(tx.quantity) * Number(tx.unit_price);
+        const fees = Number(tx.fees ?? 0);
+
+        if (tx.type === 'Compra') {
+          const newQty = prev.quantity + Number(tx.quantity);
+          const newCost = prev.costBasis + gross + fees;
+          posMap.set(ticker, { quantity: newQty, costBasis: newCost });
+        } else if (tx.type === 'Venda') {
+          const avgPrice = prev.quantity > 0 ? prev.costBasis / prev.quantity : 0;
+          const newQty = Math.max(0, prev.quantity - Number(tx.quantity));
+          const newCost = newQty * avgPrice;
+          posMap.set(ticker, { quantity: newQty, costBasis: newCost });
+        }
+      }
+
+      const positions: Position[] = [];
+      for (const [ticker, data] of posMap.entries()) {
+        const qty = Math.round(data.quantity * 1e8) / 1e8;
+        if (qty <= 0.00000001) continue;
+
+        const avgPrice = Math.round((data.costBasis / qty + Number.EPSILON) * 100) / 100;
+        const catalogAsset = assetCatalog.find(a => a.ticker === ticker);
+        const quote = quotesMap.get(ticker);
+
+        const currentPrice = quote?.current_price ?? catalogAsset?.currentPrice ?? avgPrice;
+        const dailyChange = quote?.daily_change ?? catalogAsset?.dailyChange ?? 0;
+        const name = quote?.name || catalogAsset?.name || ticker;
+        const assetClass = (quote?.asset_class as AssetClass) || catalogAsset?.assetClass || 'Ações B3';
+        const sector = catalogAsset?.sector || (assetClass === 'Cripto' ? 'Ativos digitais' : 'Diversos');
+        const color = catalogAsset?.color || '#6554dc';
+        const logo = catalogAsset?.logo || ticker.slice(0, 2);
+
+        positions.push({
+          ticker,
+          name,
+          assetClass,
+          sector,
+          currentPrice,
+          dailyChange,
+          color,
+          logo,
+          quantity: qty,
+          averagePrice: avgPrice
+        });
+      }
+
+      const transactions: Transaction[] = pTxs.map(t => ({
+        id: t.id,
+        type: t.type as 'Compra' | 'Venda',
+        ticker: t.ticker,
+        date: t.date,
+        quantity: Number(t.quantity),
+        unitPrice: Number(t.unit_price),
+        fees: Number(t.fees ?? 0)
+      })).sort((a, b) => b.date.localeCompare(a.date));
+
+      const cash = Number(p.cash_balance ?? baseMock.cash);
+      const goals = goalsByPortfolio.get(p.id) || baseMock.goals;
+
+      // Atualiza o histórico recente com o patrimônio consolidado real
+      const invested = positions.reduce((sum, item) => sum + item.quantity * item.currentPrice, 0);
+      const totalWealth = Math.round((invested + cash + Number.EPSILON) * 100) / 100;
+
+      const history = baseMock.history.map((point, index) => {
+        if (index === baseMock.history.length - 1) {
+          return { ...point, portfolio: totalWealth };
+        }
+        return point;
+      });
+
+      result.push({
+        id: p.id,
+        name: p.name,
+        description: p.description ?? baseMock.description,
+        cash,
+        positions: positions.length > 0 ? positions : baseMock.positions,
+        transactions: transactions.length > 0 ? transactions : baseMock.transactions,
+        dividends: baseMock.dividends,
+        goals,
+        history
+      });
+    }
+
+    if (result.length > 0) {
+      savePortfolios(result);
+    }
+
+    return result;
+  } catch (err) {
+    console.error('Erro ao consultar Supabase:', err);
+    return loadPortfolios();
+  }
+}
+
+/** Grava a transação e atualiza o saldo de caixa no Supabase com re-fetch. */
+export async function saveTransactionToSupabase(
+  portfolioId: string,
+  input: TransactionInput
+): Promise<Portfolio[]> {
+  const gross = Math.round((input.quantity * input.unitPrice + Number.EPSILON) * 100) / 100;
+  const fees = Math.round((input.fees + Number.EPSILON) * 100) / 100;
+  const buying = input.type === 'Compra';
+  const cashDelta = buying ? -gross - fees : gross - fees;
+
+  const { error: txError } = await supabase.from('transactions').insert({
+    portfolio_id: portfolioId,
+    type: input.type,
+    ticker: input.ticker.trim().toUpperCase(),
+    date: input.date,
+    quantity: input.quantity,
+    unit_price: input.unitPrice,
+    fees
+  });
+
+  if (txError) {
+    throw new Error('Falha ao registrar transação no Supabase: ' + txError.message);
+  }
+
+  const { data: pData } = await supabase
+    .from('portfolios')
+    .select('cash_balance')
+    .eq('id', portfolioId)
+    .single();
+
+  const currentCash = Number(pData?.cash_balance ?? 0);
+  const newCash = Math.round((currentCash + cashDelta + Number.EPSILON) * 100) / 100;
+
+  await supabase
+    .from('portfolios')
+    .update({ cash_balance: newCash, updated_at: new Date().toISOString() })
+    .eq('id', portfolioId);
+
+  return await fetchPortfoliosFromSupabase();
+}
+
+/** Dispara a sincronização de cotações em tempo real via rota /api/sync. */
+export async function syncQuotesFromApi(
+  portfolioId?: string
+): Promise<{ success: boolean; totalUpdated: number; error?: string }> {
+  try {
+    const url = portfolioId ? `/api/sync?portfolio_id=${encodeURIComponent(portfolioId)}` : '/api/sync';
+    const res = await fetch(url, { method: 'POST' });
+    if (!res.ok) {
+      throw new Error(`Sync HTTP ${res.status}`);
+    }
+    return await res.json();
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return { success: false, totalUpdated: 0, error: message };
+  }
 }
