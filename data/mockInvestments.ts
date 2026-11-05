@@ -4,27 +4,59 @@ export type * from './types';
 /** Fixed demonstration date. All quotations and returns are simulated. */
 export const REFERENCE_DATE = '2026-11-04';
 export const CLASS_COLORS: Record<AssetClass, string> = {
-  'Ações B3': '#6554dc', 'Fundos Imobiliários': '#a398eb',
-  'Renda Fixa': '#53b8a6', Stocks: '#93b9ec', Cripto: '#e8bd6d',
+  'Ações': '#6554dc',
+  'FIIs': '#a398eb',
+  'Stocks': '#93b9ec',
+  'Criptomoedas': '#e8bd6d',
+  'Tesouro Direto': '#f59e0b',
+  'Renda Fixa': '#53b8a6',
+  'Ações B3': '#6554dc',
+  'Fundos Imobiliários': '#a398eb',
+  'Cripto': '#e8bd6d',
 };
 
 /** Foreign assets are quoted in BRL after a simulated currency conversion. */
 export const assetCatalog: Asset[] = [
-  { ticker: 'BBAS3', name: 'Banco do Brasil', assetClass: 'Ações B3', sector: 'Bancos', currentPrice: 27.35, dailyChange: 1.24, color: '#e8bb12', logo: 'BB' },
-  { ticker: 'WEGE3', name: 'WEG', assetClass: 'Ações B3', sector: 'Bens industriais', currentPrice: 52.70, dailyChange: 0.86, color: '#1672c4', logo: 'W' },
-  { ticker: 'PETR4', name: 'Petrobras', assetClass: 'Ações B3', sector: 'Petróleo e gás', currentPrice: 38.42, dailyChange: -0.52, color: '#23895c', logo: 'P' },
-  { ticker: 'TAEE11', name: 'Taesa', assetClass: 'Ações B3', sector: 'Energia elétrica', currentPrice: 34.80, dailyChange: 0.35, color: '#ce414b', logo: 'T' },
-  { ticker: 'ITSA4', name: 'Itaúsa', assetClass: 'Ações B3', sector: 'Bancos', currentPrice: 10.85, dailyChange: 0.65, color: '#17669d', logo: 'I' },
-  { ticker: 'HGLG11', name: 'Pátria Log', assetClass: 'Fundos Imobiliários', sector: 'Galpões logísticos', currentPrice: 162.50, dailyChange: 0.42, color: '#294a45', logo: 'H' },
-  { ticker: 'MXRF11', name: 'Maxi Renda', assetClass: 'Fundos Imobiliários', sector: 'Recebíveis imobiliários', currentPrice: 9.92, dailyChange: -0.10, color: '#725c86', logo: 'M' },
-  { ticker: 'CDB-CDI', name: 'CDB liquidez diária · 110% CDI', assetClass: 'Renda Fixa', sector: 'Crédito bancário', currentPrice: 1088.14, dailyChange: 0.04, color: '#38675d', logo: 'C' },
+  // Ações B3
+  { ticker: 'BBAS3', name: 'Banco do Brasil', assetClass: 'Ações', sector: 'Bancos', currentPrice: 27.35, dailyChange: 1.24, color: '#e8bb12', logo: 'BB' },
+  { ticker: 'WEGE3', name: 'WEG', assetClass: 'Ações', sector: 'Bens industriais', currentPrice: 52.70, dailyChange: 0.86, color: '#1672c4', logo: 'W' },
+  { ticker: 'PETR4', name: 'Petrobras', assetClass: 'Ações', sector: 'Petróleo e gás', currentPrice: 38.42, dailyChange: -0.52, color: '#23895c', logo: 'P' },
+  { ticker: 'TAEE11', name: 'Taesa', assetClass: 'Ações', sector: 'Energia elétrica', currentPrice: 34.80, dailyChange: 0.35, color: '#ce414b', logo: 'T' },
+  { ticker: 'ITSA4', name: 'Itaúsa', assetClass: 'Ações', sector: 'Bancos', currentPrice: 10.85, dailyChange: 0.65, color: '#17669d', logo: 'I' },
+  { ticker: 'VALE3', name: 'Vale', assetClass: 'Ações', sector: 'Mineração', currentPrice: 62.45, dailyChange: -1.08, color: '#3b8c87', logo: 'V' },
+  { ticker: 'EGIE3', name: 'Engie Brasil', assetClass: 'Ações', sector: 'Energia elétrica', currentPrice: 42.80, dailyChange: 0.22, color: '#43a1cc', logo: 'E' },
+  { ticker: 'ITUB4', name: 'Itaú Unibanco', assetClass: 'Ações', sector: 'Bancos', currentPrice: 35.80, dailyChange: 1.10, color: '#ec7000', logo: 'IT' },
+  { ticker: 'B3SA3', name: 'B3 S.A.', assetClass: 'Ações', sector: 'Serviços financeiros', currentPrice: 11.20, dailyChange: 0.45, color: '#002b49', logo: 'B3' },
+  { ticker: 'RENT3', name: 'Localiza', assetClass: 'Ações', sector: 'Locação de veículos', currentPrice: 42.15, dailyChange: -0.80, color: '#00a859', logo: 'LC' },
+
+  // FIIs
+  { ticker: 'HGLG11', name: 'CSHG Logística', assetClass: 'FIIs', sector: 'Galpões logísticos', currentPrice: 162.50, dailyChange: 0.42, color: '#294a45', logo: 'H' },
+  { ticker: 'MXRF11', name: 'Maxi Renda', assetClass: 'FIIs', sector: 'Recebíveis imobiliários', currentPrice: 9.92, dailyChange: -0.10, color: '#725c86', logo: 'M' },
+  { ticker: 'KNRI11', name: 'Kinea Renda Imobiliária', assetClass: 'FIIs', sector: 'Imóveis diversificados', currentPrice: 148.90, dailyChange: -0.12, color: '#336679', logo: 'K' },
+  { ticker: 'XPML11', name: 'XP Malls', assetClass: 'FIIs', sector: 'Shoppings', currentPrice: 112.40, dailyChange: 0.15, color: '#ff7700', logo: 'XP' },
+  { ticker: 'BTLG11', name: 'BTG Pactual Logística', assetClass: 'FIIs', sector: 'Galpões logísticos', currentPrice: 99.80, dailyChange: -0.20, color: '#003366', logo: 'BT' },
+  { ticker: 'VISC11', name: 'Vinci Shopping Centers', assetClass: 'FIIs', sector: 'Shoppings', currentPrice: 118.50, dailyChange: 0.35, color: '#1a5f7a', logo: 'VI' },
+
+  // Stocks
   { ticker: 'AAPL', name: 'Apple · cotação em BRL', assetClass: 'Stocks', sector: 'Tecnologia', currentPrice: 1260, dailyChange: 1.15, color: '#555b69', logo: 'A' },
-  { ticker: 'BTC', name: 'Bitcoin · cotação em BRL', assetClass: 'Cripto', sector: 'Ativos digitais', currentPrice: 648000, dailyChange: 2.36, color: '#e89d36', logo: '₿' },
-  { ticker: 'KNRI11', name: 'Kinea Renda Imobiliária', assetClass: 'Fundos Imobiliários', sector: 'Imóveis diversificados', currentPrice: 148.90, dailyChange: -0.12, color: '#336679', logo: 'K' },
-  { ticker: 'LCI-2028', name: 'LCI pós-fixada · 92% CDI', assetClass: 'Renda Fixa', sector: 'Crédito imobiliário', currentPrice: 1042.60, dailyChange: 0.03, color: '#52766f', logo: 'L' },
-  { ticker: 'VALE3', name: 'Vale', assetClass: 'Ações B3', sector: 'Mineração', currentPrice: 62.45, dailyChange: -1.08, color: '#3b8c87', logo: 'V' },
-  { ticker: 'EGIE3', name: 'Engie Brasil', assetClass: 'Ações B3', sector: 'Energia elétrica', currentPrice: 42.80, dailyChange: 0.22, color: '#43a1cc', logo: 'E' },
   { ticker: 'NVDA', name: 'NVIDIA · cotação em BRL', assetClass: 'Stocks', sector: 'Tecnologia', currentPrice: 735.50, dailyChange: 2.10, color: '#6d9c26', logo: 'N' },
+  { ticker: 'MSFT', name: 'Microsoft · cotação em BRL', assetClass: 'Stocks', sector: 'Tecnologia', currentPrice: 425.20, dailyChange: 0.85, color: '#00a4ef', logo: 'MS' },
+  { ticker: 'AMZN', name: 'Amazon · cotação em BRL', assetClass: 'Stocks', sector: 'Consumo', currentPrice: 185.60, dailyChange: 1.40, color: '#ff9900', logo: 'AM' },
+  { ticker: 'TSLA', name: 'Tesla · cotação em BRL', assetClass: 'Stocks', sector: 'Automóveis', currentPrice: 248.90, dailyChange: 2.10, color: '#e82127', logo: 'TS' },
+
+  // Criptomoedas
+  { ticker: 'BTC', name: 'Bitcoin · cotação em BRL', assetClass: 'Criptomoedas', sector: 'Ativos digitais', currentPrice: 648000, dailyChange: 2.36, color: '#e89d36', logo: '₿' },
+  { ticker: 'ETH', name: 'Ethereum · cotação em BRL', assetClass: 'Criptomoedas', sector: 'Ativos digitais', currentPrice: 18500, dailyChange: 1.95, color: '#627eea', logo: 'Ξ' },
+  { ticker: 'SOL', name: 'Solana · cotação em BRL', assetClass: 'Criptomoedas', sector: 'Ativos digitais', currentPrice: 1120, dailyChange: 4.10, color: '#14f195', logo: 'S' },
+
+  // Tesouro Direto
+  { ticker: 'TESOURO-SELIC-2029', name: 'Tesouro Selic 2029', assetClass: 'Tesouro Direto', sector: 'Títulos públicos', currentPrice: 15420.50, dailyChange: 0.04, color: '#f59e0b', logo: 'TD' },
+  { ticker: 'TESOURO-IPCA-2035', name: 'Tesouro IPCA+ 2035', assetClass: 'Tesouro Direto', sector: 'Títulos públicos', currentPrice: 3240.10, dailyChange: 0.12, color: '#d97706', logo: 'TD' },
+
+  // Renda Fixa
+  { ticker: 'CDB-CDI', name: 'CDB liquidez diária · 110% CDI', assetClass: 'Renda Fixa', sector: 'Crédito bancário', currentPrice: 1088.14, dailyChange: 0.04, color: '#38675d', logo: 'C' },
+  { ticker: 'LCI-2028', name: 'LCI pós-fixada · 92% CDI', assetClass: 'Renda Fixa', sector: 'Crédito imobiliário', currentPrice: 1042.60, dailyChange: 0.03, color: '#52766f', logo: 'L' },
+  { ticker: 'CRI-IPCA', name: 'CRI IPCA + 6,8%', assetClass: 'Renda Fixa', sector: 'Crédito imobiliário', currentPrice: 1025.00, dailyChange: 0.05, color: '#2d6a4f', logo: 'CR' },
 ];
 
 const position = (ticker: string, quantity: number, averagePrice: number): Position => {
@@ -76,7 +108,8 @@ function createHistory(total: number, earnings: number, performance: number, inc
 
 function createTransactions(id: string, positions: Position[]): Transaction[] {
   const rows: Transaction[] = positions.flatMap((item, index) => {
-    const first = item.assetClass === 'Cripto' ? Number((item.quantity * 0.6).toFixed(8)) : Math.max(1, Math.floor(item.quantity * 0.6));
+    const isCrypto = item.assetClass === 'Cripto' || item.assetClass === 'Criptomoedas';
+    const first = isCrypto ? Number((item.quantity * 0.6).toFixed(8)) : Math.max(1, Math.floor(item.quantity * 0.6));
     const second = Number((item.quantity - first).toFixed(8));
     return [
       { id: `${id}-buy-a-${index}`, type: 'Compra' as const, ticker: item.ticker, date: `2026-01-${String(6 + index).padStart(2, '0')}`, quantity: first, unitPrice: item.averagePrice, fees: 0 },
@@ -84,7 +117,8 @@ function createTransactions(id: string, positions: Position[]): Transaction[] {
     ];
   });
   positions.slice(0, 3).forEach((item, index) => {
-    const quantity = item.assetClass === 'Cripto' ? 0.001 : 5;
+    const isCrypto = item.assetClass === 'Cripto' || item.assetClass === 'Criptomoedas';
+    const quantity = isCrypto ? 0.001 : 5;
     rows.push({ id: `${id}-extra-buy-${index}`, type: 'Compra', ticker: item.ticker, date: '2026-10-05', quantity, unitPrice: item.averagePrice, fees: 0 });
     rows.push({ id: `${id}-sell-${index}`, type: 'Venda', ticker: item.ticker, date: `2026-10-${20 + index}`, quantity, unitPrice: item.currentPrice, fees: 0.45 });
   });

@@ -34,7 +34,8 @@ export function applyTransaction(portfolio: Portfolio, input: TransactionInput):
   if (!asset) throw new Error('Selecione um ativo válido da lista.');
   if (input.type !== 'Compra' && input.type !== 'Venda') throw new Error('Selecione compra ou venda.');
   if (!Number.isFinite(input.quantity) || input.quantity <= 0 || input.quantity > 1e9 || roundQuantity(input.quantity) !== input.quantity) throw new Error('Informe uma quantidade válida, com até 8 casas decimais.');
-  if (asset.assetClass !== 'Cripto' && !Number.isInteger(input.quantity)) throw new Error('A quantidade de cotas deve ser um número inteiro.');
+  const isFractional = ['Cripto', 'Criptomoedas', 'Stocks', 'Tesouro Direto', 'Renda Fixa'].includes(asset.assetClass);
+  if (!isFractional && !Number.isInteger(input.quantity)) throw new Error('A quantidade de cotas deve ser um número inteiro.');
   if (!Number.isFinite(input.unitPrice) || input.unitPrice <= 0 || input.unitPrice > 1e9) throw new Error('Informe um preço unitário maior que zero.');
   if (!Number.isFinite(input.fees) || input.fees < 0 || input.fees > 1e9) throw new Error('As taxas devem ser um valor positivo ou zero.');
   const parsedDate = new Date(`${input.date}T12:00:00Z`);

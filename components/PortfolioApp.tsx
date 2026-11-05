@@ -36,6 +36,10 @@ export default function PortfolioApp(){
  const syncTimeout=useRef<ReturnType<typeof setTimeout>|null>(null);
 
  useEffect(()=>{
+  if (typeof window !== 'undefined' && !window.localStorage.getItem('folio.cleaned.v2')) {
+   window.localStorage.removeItem('folio.portfolios.v1');
+   window.localStorage.setItem('folio.cleaned.v2', '1');
+  }
   setPortfolios(loadPortfolios());
   setReady(true);
   fetchPortfoliosFromSupabase().then(data => {

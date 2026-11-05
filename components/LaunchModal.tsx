@@ -22,7 +22,10 @@ export function LaunchModal({ portfolio, initialTicker = '', initialType = 'Comp
   const [quantity, setQuantity] = useState('');
   const [unitPrice, setUnitPrice] = useState(() => String(assetCatalog.find(a => a.ticker === initialTicker)?.currentPrice || ''));
   const [fees, setFees] = useState('0');
-  const [operationDate, setOperationDate] = useState(REFERENCE_DATE);
+  const [operationDate, setOperationDate] = useState(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    return today > REFERENCE_DATE ? today : REFERENCE_DATE;
+  });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -66,17 +69,21 @@ export function LaunchModal({ portfolio, initialTicker = '', initialType = 'Comp
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
-    if (!asset) { setError('Selecione um ativo da lista de sugestões.'); tickerRef.current?.focus(); return; }
+    const cleanTicker = ticker.toUpperCase().trim();
+    if (!cleanTicker) { setError('Informe o código do ativo.'); tickerRef.current?.focus(); return; }
     if (!Number.isFinite(Number(quantity)) || numericQuantity <= 0 || !Number.isFinite(Number(unitPrice)) || numericPrice <= 0) { setError('Informe uma quantidade e um preço maiores que zero.'); return; }
-    if (asset.assetClass !== 'Cripto' && !Number.isInteger(numericQuantity)) { setError('A quantidade deste ativo deve ser um número inteiro.'); return; }
+    const isFractional = !asset || ['Cripto', 'Criptomoedas', 'Stocks', 'Tesouro Direto', 'Renda Fixa'].includes(asset.assetClass);
+    if (!isFractional && !Number.isInteger(numericQuantity)) { setError('A quantidade deste ativo deve ser um número inteiro.'); return; }
     if (!Number.isFinite(Number(fees)) || numericFees < 0) { setError('As taxas devem ser um valor igual ou maior que zero.'); return; }
-    if (!operationDate || operationDate > REFERENCE_DATE) { setError('Informe uma data válida até 04/11/2026, a data de referência da simulação.'); return; }
-    if (type === 'Compra' && total > portfolio.cash + 0.000001) { setError(`Saldo insuficiente. Você tem ${money(portfolio.cash)} disponíveis.`); return; }
+    const today = new Date().toISOString().slice(0, 10);
+    const maxDate = today > REFERENCE_DATE ? today : REFERENCE_DATE;
+    if (!operationDate || operationDate > maxDate) { setError(`Informe uma data válida até ${maxDate}.`); return; }
+    if (type === 'Compra' && portfolio.cash > 0 && total > portfolio.cash + 0.000001) { setError(`Saldo insuficiente. Você tem ${money(portfolio.cash)} disponíveis.`); return; }
     if (type === 'Venda' && numericQuantity > (position?.quantity || 0)) { setError(`Quantidade indisponível. Sua posição atual é de ${number(position?.quantity || 0, 8)} unidades.`); return; }
     if (type === 'Venda' && numericFees > subtotal) { setError('As taxas não podem superar o valor da venda.'); return; }
     try {
       setSaving(true);
-      onSave({ type, ticker: asset.ticker, date: operationDate, quantity: numericQuantity, unitPrice: numericPrice, fees: numericFees });
+      onSave({ type, ticker: cleanTicker, date: operationDate, quantity: numericQuantity, unitPrice: numericPrice, fees: numericFees });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível salvar. Confira os dados e tente novamente.');
       setSaving(false);

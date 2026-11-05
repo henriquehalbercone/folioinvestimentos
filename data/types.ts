@@ -1,4 +1,13 @@
-export type AssetClass = 'Ações B3' | 'Fundos Imobiliários' | 'Renda Fixa' | 'Stocks' | 'Cripto';
+export type AssetClass =
+  | 'Ações'
+  | 'FIIs'
+  | 'Stocks'
+  | 'Criptomoedas'
+  | 'Tesouro Direto'
+  | 'Renda Fixa'
+  | 'Ações B3'
+  | 'Fundos Imobiliários'
+  | 'Cripto';
 export type TransactionType = 'Compra' | 'Venda';
 export interface Asset { ticker: string; name: string; assetClass: AssetClass; sector: string; currentPrice: number; dailyChange: number; color: string; logo: string }
 export interface Position extends Asset { quantity: number; averagePrice: number }

@@ -123,8 +123,9 @@ export async function fetchPortfoliosFromSupabase(): Promise<Portfolio[]> {
         const currentPrice = quote?.current_price ?? catalogAsset?.currentPrice ?? avgPrice;
         const dailyChange = quote?.daily_change ?? catalogAsset?.dailyChange ?? 0;
         const name = quote?.name || catalogAsset?.name || ticker;
-        const assetClass = (quote?.asset_class as AssetClass) || catalogAsset?.assetClass || 'Ações B3';
-        const sector = catalogAsset?.sector || (assetClass === 'Cripto' ? 'Ativos digitais' : 'Diversos');
+        const rawClass = quote?.asset_class || catalogAsset?.assetClass || 'Ações';
+        const assetClass = (rawClass === 'Ações B3' ? 'Ações' : rawClass === 'Fundos Imobiliários' ? 'FIIs' : rawClass === 'Cripto' ? 'Criptomoedas' : rawClass) as AssetClass;
+        const sector = catalogAsset?.sector || (assetClass === 'Criptomoedas' ? 'Ativos digitais' : assetClass === 'Tesouro Direto' ? 'Títulos públicos' : 'Diversos');
         const color = catalogAsset?.color || '#6554dc';
         const logo = catalogAsset?.logo || ticker.slice(0, 2);
 
@@ -152,28 +153,41 @@ export async function fetchPortfoliosFromSupabase(): Promise<Portfolio[]> {
         fees: Number(t.fees ?? 0)
       })).sort((a, b) => b.date.localeCompare(a.date));
 
-      const cash = Number(p.cash_balance ?? baseMock.cash);
-      const goals = goalsByPortfolio.get(p.id) || baseMock.goals;
+      const cash = Number(p.cash_balance ?? 0);
+      const goals = goalsByPortfolio.get(p.id) || [];
 
       // Atualiza o histórico recente com o patrimônio consolidado real
       const invested = positions.reduce((sum, item) => sum + item.quantity * item.currentPrice, 0);
       const totalWealth = Math.round((invested + cash + Number.EPSILON) * 100) / 100;
 
-      const history = baseMock.history.map((point, index) => {
-        if (index === baseMock.history.length - 1) {
-          return { ...point, portfolio: totalWealth };
-        }
-        return point;
-      });
+      const history = positions.length > 0 || cash > 0
+        ? baseMock.history.map((point, index) => {
+            if (index === baseMock.history.length - 1) {
+              return { ...point, portfolio: totalWealth, contributed: totalWealth };
+            }
+            return point;
+          })
+        : [
+            {
+              month: new Date().toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''),
+              date: new Date().toISOString().slice(0, 10),
+              contributed: 0,
+              earnings: 0,
+              portfolio: 0,
+              cdi: 0,
+              ibovespa: 0,
+              dividends: 0
+            }
+          ];
 
       result.push({
         id: p.id,
         name: p.name,
         description: p.description ?? baseMock.description,
         cash,
-        positions: positions.length > 0 ? positions : baseMock.positions,
-        transactions: transactions.length > 0 ? transactions : baseMock.transactions,
-        dividends: baseMock.dividends,
+        positions,
+        transactions,
+        dividends: [],
         goals,
         history
       });

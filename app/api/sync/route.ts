@@ -26,6 +26,16 @@ function formatYahooSymbol(ticker: string): string | null {
   return t;
 }
 
+function inferAssetClass(ticker: string): string {
+  const t = ticker.trim().toUpperCase();
+  if (t === 'BTC' || t.startsWith('BTC') || t.startsWith('ETH') || t.startsWith('SOL')) return 'Criptomoedas';
+  if (t.startsWith('TESOURO')) return 'Tesouro Direto';
+  if (t.startsWith('CDB') || t.startsWith('LCI') || t.startsWith('LCA') || t.startsWith('CRI') || t.startsWith('CRA')) return 'Renda Fixa';
+  if (t.endsWith('11') && /^[A-Z]{4}11$/.test(t)) return 'FIIs';
+  if (/^[A-Z]{4}\d{1,2}$/.test(t)) return 'Ações';
+  return 'Stocks';
+}
+
 async function handleSync(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -90,7 +100,7 @@ async function handleSync(request: Request) {
                 name: quote.shortName || quote.longName || ticker,
                 current_price: price,
                 daily_change: changePercent,
-                asset_class: ticker.endsWith('11') ? 'Fundos Imobiliários' : 'Ações B3',
+                asset_class: inferAssetClass(ticker),
                 updated_at: new Date().toISOString()
               },
               { onConflict: 'ticker' }

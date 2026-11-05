@@ -14,7 +14,14 @@ interface PositionTableProps {
   compact?: boolean;
 }
 
-const classes: AssetClass[] = ['Ações B3', 'Fundos Imobiliários', 'Renda Fixa', 'Stocks', 'Cripto'];
+const normalizeClass = (cls: string): AssetClass => {
+  if (cls === 'Ações B3') return 'Ações';
+  if (cls === 'Fundos Imobiliários') return 'FIIs';
+  if (cls === 'Cripto') return 'Criptomoedas';
+  return cls as AssetClass;
+};
+
+const classes: AssetClass[] = ['Ações', 'FIIs', 'Stocks', 'Criptomoedas', 'Tesouro Direto', 'Renda Fixa'];
 
 function Weight({ value }: { value: number }) {
   return <div className="position-weight"><span className="num">{percent(value)}</span><span className="position-weight-track" aria-hidden="true"><span style={{ width: `${Math.min(value, 100)}%` }} /></span></div>;
@@ -41,7 +48,7 @@ export function PositionTable({ portfolio, onTrade, onDetails, compact = false }
   return <section className="positions-view">
     <div className="position-toolbar"><div><h2 className="section-heading">Suas posições</h2><p className="muted">{portfolio.positions.length} ativos · {money(invested)} investidos</p></div><div className="position-filters"><label className="position-search"><Search size={16} /><input aria-label="Buscar nas posições" placeholder="Buscar ativo ou empresa" value={query} onChange={e => setQuery(e.target.value)} /></label><button className={`button-secondary position-filter ${onlyPositive ? 'filter-active' : ''}`} aria-pressed={onlyPositive} onClick={() => setOnlyPositive(v => !v)}><SlidersHorizontal size={15} />Em alta</button></div></div>
     {classes.map(assetClass => {
-      const items = positions.filter(p => p.assetClass === assetClass);
+      const items = positions.filter(p => normalizeClass(p.assetClass) === assetClass);
       if (!items.length) return null;
       const total = items.reduce((sum, p) => sum + p.quantity * p.currentPrice, 0);
       const isCollapsed = collapsed.includes(assetClass);
