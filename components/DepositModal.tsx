@@ -198,3 +198,4 @@ export function DepositModal({ portfolio, onClose, onDeposit }: DepositModalProp
 }
 
 export default DepositModal;
+
