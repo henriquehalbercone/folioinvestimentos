@@ -1,0 +1,514 @@
+/* Estilos da Central de Mercado Estilo Investidor10 */
+.market-view {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: fade-in 0.3s ease;
+}
+
+.market-header-banner {
+  background: linear-gradient(135deg, #ffffff 0%, #f9f8fe 100%);
+  border: 1px solid #e7e4f7;
+  border-radius: 14px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.market-header-info h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: #1f2a44;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 6px;
+}
+
+.market-header-info p {
+  font-size: 12px;
+  color: #7b869b;
+  margin: 0;
+}
+
+.market-schedule-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f1effd;
+  color: #6355d8;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid #dfdafa;
+}
+
+.market-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #635bdb;
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 9px 15px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 2px 6px #635bdb26;
+}
+
+.market-refresh-btn:hover:not(:disabled) {
+  background: #5247cb;
+  transform: translateY(-1px);
+}
+
+.market-refresh-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+/* Grid Principal da Bolsa */
+.market-b3-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.market-panel {
+  background: #fff;
+  border: 1px solid #e7ebf2;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 2px 4px #1b274205;
+}
+
+.market-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.market-panel-title h3 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #27344e;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.market-panel-title small {
+  font-size: 11px;
+  color: #909bb0;
+}
+
+/* Card do Ibovespa */
+.ibov-points-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.ibov-points {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  color: #1e293b;
+}
+
+.market-badge-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+
+.market-badge-return.is-pos {
+  background: #eafaf4;
+  color: #129a6b;
+}
+
+.market-badge-return.is-neg {
+  background: #fdf0f2;
+  color: #db4965;
+}
+
+.ibov-subdetails {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11px;
+  color: #8894a8;
+  margin-bottom: 16px;
+}
+
+.ibov-periods {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  background: #f5f6fa;
+  padding: 3px;
+  border-radius: 6px;
+  width: fit-content;
+}
+
+.ibov-period-btn {
+  border: 0;
+  background: transparent;
+  color: #7b879c;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ibov-period-btn.active {
+  background: #fff;
+  color: #635bdb;
+  box-shadow: 0 1px 3px #18223610;
+}
+
+.ibov-chart-wrap {
+  height: 140px;
+  width: 100%;
+}
+
+/* Listas de Altas e Baixas */
+.market-ticker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.market-ticker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #f0f3f8;
+  transition: all 0.15s;
+}
+
+.market-ticker-item:hover {
+  background: #f1f4fa;
+  border-color: #e2e7f1;
+}
+
+.market-ticker-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.market-ticker-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: #eef2f8;
+  color: #3b4861;
+}
+
+.market-ticker-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.market-ticker-name strong {
+  font-size: 12px;
+  color: #243149;
+}
+
+.market-ticker-name small {
+  font-size: 10px;
+  color: #8a96a9;
+  max-width: 90px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.market-ticker-numbers {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.market-ticker-numbers strong {
+  font-size: 12px;
+}
+
+.market-ticker-numbers small {
+  font-size: 11px;
+  color: #69768c;
+}
+
+/* Grid Inferior de Moedas, Índices e Criptos */
+.market-macro-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.macro-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.macro-table th {
+  text-align: left;
+  font-size: 10px;
+  color: #929eb2;
+  font-weight: 500;
+  text-transform: uppercase;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f0f2f7;
+}
+
+.macro-table td {
+  padding: 11px 0;
+  border-bottom: 1px solid #f4f6fa;
+}
+
+.macro-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.macro-table td:last-child {
+  text-align: right;
+  font-weight: 600;
+}
+
+/* FIIs e Fiagros */
+.market-fiis-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.fiis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.fiis-table th {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: #8c97aa;
+  padding: 10px 14px;
+  background: #f8fafc;
+  text-align: right;
+  border-top: 1px solid #f0f2f7;
+  border-bottom: 1px solid #eef1f6;
+}
+
+.fiis-table th:first-child,
+.fiis-table td:first-child {
+  text-align: left;
+  padding-left: 16px;
+}
+
+.fiis-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #f3f5f9;
+  text-align: right;
+  color: #33415c;
+}
+
+.fiis-table tr:hover td {
+  background: #fafbfd;
+}
+
+/* Widgets Laterais de FIIs */
+.ifix-card-widget {
+  background: #1e2638;
+  color: #fff;
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+
+.ifix-header {
+  font-size: 12px;
+  color: #9ea9bd;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  margin-bottom: 8px;
+}
+
+.ifix-points-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ifix-points {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.ifix-badge {
+  background: #344057;
+  color: #8cd9b8;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.ifix-badge.is-neg {
+  background: #4a2833;
+  color: #f77f97;
+}
+
+.ifix-updated {
+  font-size: 10px;
+  color: #7b889e;
+  margin-top: 10px;
+}
+
+/* Rankings de Ativos */
+.rankings-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ranking-tab-btn {
+  border: 1px solid #e4e8f0;
+  background: #fff;
+  color: #5c687e;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.ranking-tab-btn.active {
+  background: #1e273a;
+  color: #fff;
+  border-color: #1e273a;
+}
+
+.rankings-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.ranking-card {
+  background: #fff;
+  border: 1px solid #e7ebf2;
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.ranking-card h4 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #29364f;
+  margin: 0 0 16px;
+  text-align: center;
+}
+
+.ranking-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid #f3f5f8;
+}
+
+.ranking-item:last-child {
+  border-bottom: 0;
+}
+
+.ranking-rank {
+  font-size: 11px;
+  font-weight: 700;
+  color: #a0aab8;
+  width: 22px;
+}
+
+.ranking-details {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+}
+
+.ranking-logo-mini {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.ranking-name-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ranking-name-col strong {
+  font-size: 12px;
+  color: #24324a;
+}
+
+.ranking-name-col small {
+  font-size: 10px;
+  color: #8c98aa;
+}
+
+.ranking-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: #28364e;
+}
+
+@media (max-width: 1050px) {
+  .market-b3-grid {
+    grid-template-columns: 1fr;
+  }
+  .market-macro-grid {
+    grid-template-columns: 1fr;
+  }
+  .market-fiis-grid {
+    grid-template-columns: 1fr;
+  }
+  .rankings-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

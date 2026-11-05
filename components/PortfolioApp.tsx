@@ -8,6 +8,7 @@ import { EvolutionChart, AllocationChart } from './DashboardCharts';
 import PositionTable from './PositionTable';
 import LaunchModal from './LaunchModal';
 import DepositModal from './DepositModal';
+import MarketView from './MarketView';
 import AssetLogo from './AssetLogo';
 import { DividendsView, WealthView, PerformanceView, TransactionsView, GoalsView } from './AnalyticsViews';
 import { mockPortfolios } from '@/data/mockInvestments';
@@ -17,7 +18,14 @@ import { loadPortfolios, savePortfolios, fetchPortfoliosFromSupabase, saveTransa
 import { money, percent, number, date } from '@/lib/format';
 
 const tabs: {id:string;label:string;icon:LucideIcon}[] = [
- {id:'resumo',label:'Resumo',icon:LayoutDashboard},{id:'posicoes',label:'Posições',icon:Layers3},{id:'proventos',label:'Proventos',icon:HandCoins},{id:'patrimonio',label:'Patrimônio',icon:ChartPie},{id:'rentabilidade',label:'Rentabilidade',icon:ChartNoAxesCombined},{id:'lancamentos',label:'Lançamentos',icon:ArrowLeftRight},{id:'metas',label:'Metas',icon:Target}
+ {id:'resumo',label:'Resumo',icon:LayoutDashboard},
+ {id:'mercado',label:'Mercado B3',icon:TrendingUp},
+ {id:'posicoes',label:'Posições',icon:Layers3},
+ {id:'proventos',label:'Proventos',icon:HandCoins},
+ {id:'patrimonio',label:'Patrimônio',icon:ChartPie},
+ {id:'rentabilidade',label:'Rentabilidade',icon:ChartNoAxesCombined},
+ {id:'lancamentos',label:'Lançamentos',icon:ArrowLeftRight},
+ {id:'metas',label:'Metas',icon:Target}
 ];
 function Dialog({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}){
  const ref=useRef<HTMLDivElement>(null);
@@ -117,12 +125,13 @@ export default function PortfolioApp(){
   <Header portfolios={portfolios} portfolio={portfolio} onSelect={id=>{setSelected(id);setSynced(false);}} onLaunch={()=>setLaunch({type:'Compra'})} onAddCash={()=>setDepositOpen(true)} onHelp={()=>setHelp(true)} syncing={syncing} synced={synced} onSync={sync}/>
   <div className="tabs-shell"><nav className="tabs page-width" aria-label="Navegação da carteira" role="tablist">{tabs.map(({id,label,icon:Icon})=><button key={id} id={`tab-${id}`} role="tab" aria-selected={activeTab===id} aria-controls={`panel-${id}`} tabIndex={activeTab===id?0:-1} className={activeTab===id?'active':''} onClick={()=>setActiveTab(id)} onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const index=tabs.findIndex(t=>t.id===id);const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;setActiveTab(tabs[next].id);document.getElementById(`tab-${tabs[next].id}`)?.focus();}}><Icon size={17}/>{label}{id==='metas'&&<span className="tab-count">{portfolio.goals.length}</span>}</button>)}</nav></div>
   <main className="page-width main-content" id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
-   <div className="view-toolbar"><div><span className="eyebrow">{activeTab==='resumo'?'SEU DINHEIRO, BEM ACOMPANHADO':portfolio.name.split(' - ')[1]}</span><h2>{activeTab==='resumo'?'Resumo da carteira':tabs.find(t=>t.id===activeTab)?.label}</h2></div><div className="toolbar-actions"><span className="reference-date"><CalendarDays size={14}/>04 nov, 2026</span><button className="button-secondary export-button" onClick={exportReport}><Download size={14}/>Exportar relatório</button></div></div>
+   <div className="view-toolbar"><div><span className="eyebrow">{activeTab==='resumo'?'SEU DINHEIRO, BEM ACOMPANHADO':portfolio.name.split(' - ')[1]}</span><h2>{activeTab==='resumo'?'Resumo da carteira':tabs.find(t=>t.id===activeTab)?.label}</h2></div><div className="toolbar-actions"><button className="button-secondary" onClick={()=>setActiveTab('mercado')} title="Acessar o Radar B3"><TrendingUp size={14}/>Radar B3</button><span className="reference-date"><CalendarDays size={14}/>04 nov, 2026</span><button className="button-secondary export-button" onClick={exportReport}><Download size={14}/>Exportar relatório</button></div></div>
    {activeTab==='resumo'&&<div className="summary-view">
     <div className="metrics-grid"><MetricCard label="Patrimônio total" value={money(metrics.totalWealth)} change={percent(metrics.performance,true)} note="de rentabilidade acumulada" icon={Wallet} points={portfolio.history.map(h=>h.contributed+h.earnings)} primary/><MetricCard label="Lucro das posições" value={money(metrics.profit)} change={percent(metrics.profitPercent,true)} note="sobre o valor investido" icon={TrendingUp} points={portfolio.history.map(h=>h.earnings)} tone={metrics.profit<0?'negative':'positive'}/><MetricCard label="Proventos recebidos" value={money(metrics.dividendsReceived)} change={`${money(metrics.monthlyIncome)} / mês`} note="nos últimos 12 meses" icon={HandCoins} points={portfolio.history.map(h=>h.dividends)}/><MetricCard label="Rentabilidade acumulada" value={percent(metrics.performance)} change={`${number(metrics.cdiRatio)}% do CDI`} note={`CDI no período: ${percent(metrics.cdiPercent)}`} icon={ChartNoAxesCombined} points={portfolio.history.map(h=>h.portfolio)}/></div>
     <div className="charts-grid"><EvolutionChart portfolio={portfolio}/><AllocationChart portfolio={portfolio} onMore={()=>setActiveTab('patrimonio')}/></div>
     <div className="bottom-grid"><div className="top-positions"><PositionTable portfolio={portfolio} compact onTrade={(ticker,type)=>setLaunch({ticker,type})} onDetails={setDetails}/><button className="table-view-all" onClick={()=>setActiveTab('posicoes')}>Ver todas as posições<ArrowRight size={14}/></button></div><aside className="summary-aside"><section className="panel goal-preview"><div className="goal-preview-top"><span className="goal-symbol"><Target size={21}/></span><span className="eyebrow">SEU PRÓXIMO MARCO</span><Sparkles size={16}/></div><h2>{goal?`${money(goal.target)} de patrimônio`:'Seu futuro começa com uma meta'}</h2><p>{goal?'Você está mais perto do que imagina.':'Transforme seus objetivos em um plano.'}</p>{goal&&<><div className="goal-preview-values"><strong className="num">{number(goalProgress,1)}<small>%</small></strong><span>da sua meta alcançada</span><Trophy size={19}/></div><div className="goal-track"><span style={{width:`${goalProgress}%`}}/></div><div className="goal-remainder">Faltam <strong>{money(Math.max(0,goal.target-metrics.totalWealth))}</strong> para chegar lá.</div></>}<button onClick={()=>setActiveTab('metas')}>{goal?'Acompanhar minhas metas':'Criar minha primeira meta'}<ArrowRight size={14}/></button></section><section className="panel next-dividends"><div className="next-heading"><h3>Próximos proventos</h3><HandCoins size={16}/></div>{nextDividends.length?nextDividends.map(d=><div className="next-dividend" key={d.id}><span className="dividend-date"><b>{d.paymentDate.slice(-2)}</b><small>{new Date(d.paymentDate+'T12:00:00').toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</small></span><div><strong>{d.ticker}</strong><span>{d.type}</span></div><b className="num">{money(d.perShare*d.quantity)}</b></div>):<p className="muted">Nenhum pagamento previsto.</p>}</section></aside></div>
    </div>}
+   {activeTab==='mercado'&&<MarketView/>}
    {activeTab==='posicoes'&&<PositionTable portfolio={portfolio} onTrade={(ticker,type)=>setLaunch({ticker,type})} onDetails={setDetails}/>}
    {activeTab==='proventos'&&<DividendsView key={portfolio.id} portfolio={portfolio}/>}
    {activeTab==='patrimonio'&&<WealthView portfolio={portfolio} onAddCash={()=>setDepositOpen(true)}/>}
