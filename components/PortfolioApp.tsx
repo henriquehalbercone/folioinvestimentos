@@ -7,12 +7,13 @@ import MetricCard from './MetricCard';
 import { EvolutionChart, AllocationChart } from './DashboardCharts';
 import PositionTable from './PositionTable';
 import LaunchModal from './LaunchModal';
+import DepositModal from './DepositModal';
 import AssetLogo from './AssetLogo';
 import { DividendsView, WealthView, PerformanceView, TransactionsView, GoalsView } from './AnalyticsViews';
 import { mockPortfolios } from '@/data/mockInvestments';
 import type { Portfolio, Position, TransactionInput, TransactionType, Goal } from '@/data/types';
-import { getMetrics, applyTransaction } from '@/lib/portfolio';
-import { loadPortfolios, savePortfolios, fetchPortfoliosFromSupabase, saveTransactionToSupabase, syncQuotesFromApi } from '@/lib/portfolioRepository';
+import { getMetrics, applyTransaction, depositCash } from '@/lib/portfolio';
+import { loadPortfolios, savePortfolios, fetchPortfoliosFromSupabase, saveTransactionToSupabase, addCashToSupabase, syncQuotesFromApi } from '@/lib/portfolioRepository';
 import { money, percent, number, date } from '@/lib/format';
 
 const tabs: {id:string;label:string;icon:LucideIcon}[] = [
@@ -29,6 +30,7 @@ export default function PortfolioApp(){
  const [activeTab,setActiveTab]=useState('resumo');
  const [ready,setReady]=useState(false);
  const [launch,setLaunch]=useState<{ticker?:string;type:TransactionType}|null>(null);
+ const [depositOpen,setDepositOpen]=useState(false);
  const [details,setDetails]=useState<Position|null>(null);
  const [help,setHelp]=useState(false);
  const [toast,setToast]=useState('');
@@ -70,6 +72,21 @@ export default function PortfolioApp(){
   }
  }
 
+ async function handleDeposit(amount:number){
+  try {
+   const updated = await addCashToSupabase(portfolio.id, amount);
+   setPortfolios(updated);
+   setDepositOpen(false);
+   setToast(`Aporte de ${money(amount)} adicionado com sucesso ao caixa.`);
+  } catch (err: unknown) {
+   const next = depositCash(portfolio, amount);
+   setPortfolios(current=>current.map(p=>p.id===portfolio.id?next:p));
+   setDepositOpen(false);
+   const msg = err instanceof Error ? err.message : 'Saldo atualizado localmente.';
+   setToast(msg);
+  }
+ }
+
  function updateGoals(goals:Goal[]){setPortfolios(current=>current.map(p=>p.id===portfolio.id?{...p,goals}:p));setToast('Metas atualizadas com sucesso.');}
 
  async function sync(){
@@ -97,7 +114,7 @@ export default function PortfolioApp(){
  const goalProgress=goal?Math.min(metrics.totalWealth/goal.target*100,100):0;
  const nextDividends=portfolio.dividends.filter(d=>d.status==='Previsto').sort((a,b)=>a.paymentDate.localeCompare(b.paymentDate)).slice(0,2);
  return <div className="app-shell">
-  <Header portfolios={portfolios} portfolio={portfolio} onSelect={id=>{setSelected(id);setSynced(false);}} onLaunch={()=>setLaunch({type:'Compra'})} onHelp={()=>setHelp(true)} syncing={syncing} synced={synced} onSync={sync}/>
+  <Header portfolios={portfolios} portfolio={portfolio} onSelect={id=>{setSelected(id);setSynced(false);}} onLaunch={()=>setLaunch({type:'Compra'})} onAddCash={()=>setDepositOpen(true)} onHelp={()=>setHelp(true)} syncing={syncing} synced={synced} onSync={sync}/>
   <div className="tabs-shell"><nav className="tabs page-width" aria-label="Navegação da carteira" role="tablist">{tabs.map(({id,label,icon:Icon})=><button key={id} id={`tab-${id}`} role="tab" aria-selected={activeTab===id} aria-controls={`panel-${id}`} tabIndex={activeTab===id?0:-1} className={activeTab===id?'active':''} onClick={()=>setActiveTab(id)} onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const index=tabs.findIndex(t=>t.id===id);const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;setActiveTab(tabs[next].id);document.getElementById(`tab-${tabs[next].id}`)?.focus();}}><Icon size={17}/>{label}{id==='metas'&&<span className="tab-count">{portfolio.goals.length}</span>}</button>)}</nav></div>
   <main className="page-width main-content" id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`}>
    <div className="view-toolbar"><div><span className="eyebrow">{activeTab==='resumo'?'SEU DINHEIRO, BEM ACOMPANHADO':portfolio.name.split(' - ')[1]}</span><h2>{activeTab==='resumo'?'Resumo da carteira':tabs.find(t=>t.id===activeTab)?.label}</h2></div><div className="toolbar-actions"><span className="reference-date"><CalendarDays size={14}/>04 nov, 2026</span><button className="button-secondary export-button" onClick={exportReport}><Download size={14}/>Exportar relatório</button></div></div>
@@ -108,13 +125,14 @@ export default function PortfolioApp(){
    </div>}
    {activeTab==='posicoes'&&<PositionTable portfolio={portfolio} onTrade={(ticker,type)=>setLaunch({ticker,type})} onDetails={setDetails}/>}
    {activeTab==='proventos'&&<DividendsView key={portfolio.id} portfolio={portfolio}/>}
-   {activeTab==='patrimonio'&&<WealthView portfolio={portfolio}/>}
+   {activeTab==='patrimonio'&&<WealthView portfolio={portfolio} onAddCash={()=>setDepositOpen(true)}/>}
    {activeTab==='rentabilidade'&&<PerformanceView key={portfolio.id} portfolio={portfolio}/>}
    {activeTab==='lancamentos'&&<TransactionsView key={portfolio.id} portfolio={portfolio}/>}
    {activeTab==='metas'&&<GoalsView key={portfolio.id} portfolio={portfolio} onUpdateGoals={updateGoals}/>}
   </main>
   <footer className="page-width footer"><span><ShieldCheck size={14}/>Seus planos merecem uma visão completa.</span><span>Folio <span className="footer-dot">·</span> Dados simulados para demonstração <span className="footer-dot">·</span> Valores em BRL</span></footer>
-  {launch&&<LaunchModal portfolio={portfolio} initialTicker={launch.ticker} initialType={launch.type} onClose={()=>setLaunch(null)} onSave={saveTransaction}/>}
+  {launch&&<LaunchModal portfolio={portfolio} initialTicker={launch.ticker} initialType={launch.type} onClose={()=>setLaunch(null)} onSave={saveTransaction} onAddCash={()=>setDepositOpen(true)}/>}
+  {depositOpen&&<DepositModal portfolio={portfolio} onClose={()=>setDepositOpen(false)} onDeposit={handleDeposit}/>}
   {details&&<Dialog title="Detalhes do ativo" onClose={()=>setDetails(null)}><div className="detail-asset"><AssetLogo asset={details}/><div><h3>{details.ticker}</h3><p>{details.name}</p></div><span className="badge">{details.assetClass}</span></div><div className="details-grid">{[['Cotação atual',money(details.currentPrice)],['Variação no dia',percent(details.dailyChange,true)],['Quantidade',number(details.quantity,6)],['Preço médio',money(details.averagePrice)],['Valor investido',money(details.quantity*details.averagePrice)],['Saldo atual',money(details.quantity*details.currentPrice)],['Resultado',money(details.quantity*(details.currentPrice-details.averagePrice))],['Setor',details.sector]].map(([label,value])=><div key={label}><span>{label}</span><strong className="num">{value}</strong></div>)}</div><p className="detail-disclaimer">Cotação de demonstração. Valores de stocks e cripto já convertidos para reais.</p><div className="dialog-actions"><button className="button-secondary" onClick={()=>{setLaunch({ticker:details.ticker,type:'Venda'});setDetails(null);}}>Vender ativo</button><button className="button-primary" onClick={()=>{setLaunch({ticker:details.ticker,type:'Compra'});setDetails(null);}}><Plus size={16}/>Comprar ativo</button></div></Dialog>}
   {help&&<Dialog title="Bem-vindo ao Folio" onClose={()=>setHelp(false)}><div className="help-icon"><ChartColumnIncreasing size={28}/></div><h3 className="help-title">Mais clareza para o seu futuro.</h3><p className="help-copy">Explore três carteiras de exemplo, acompanhe proventos e simule compras e vendas. Cada lançamento atualiza seu saldo, suas posições e o progresso das metas.</p><div className="help-note"><ShieldCheck size={20}/><p>Este é um ambiente de demonstração com dados fictícios de 4 de novembro de 2026. Suas alterações são salvas neste navegador. Nenhuma operação real é executada.</p></div><button className="button-primary help-continue" onClick={()=>setHelp(false)}>Explorar minha carteira<ArrowRight size={16}/></button></Dialog>}
   {toast&&<div className="toast" role="status"><CheckCircle2 size={19}/><span>{toast}</span><button aria-label="Fechar notificação" onClick={()=>setToast('')}><X size={16}/></button></div>}

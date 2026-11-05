@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mockPortfolios } from '../data/mockInvestments';
-import { applyTransaction, getAllocation, getMetrics } from '../lib/portfolio';
+import { applyTransaction, depositCash, getAllocation, getMetrics } from '../lib/portfolio';
 import { loadPortfolios, savePortfolios, resetPortfolios } from '../lib/portfolioRepository';
 import type { TransactionInput } from '../data/types';
 
@@ -136,4 +136,14 @@ test('repository saves valid state and recovers safely from malformed persisted 
     if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
     else Reflect.deleteProperty(globalThis, 'window');
   }
+});
+
+test('depositCash increases cash balance and updates total wealth', () => {
+  const before = initial();
+  const initialCash = before.cash;
+  const after = depositCash(before, 5000);
+  assert.equal(after.cash, initialCash + 5000);
+  assert.equal(getMetrics(after).totalWealth, getMetrics(before).totalWealth + 5000);
+  assert.throws(() => depositCash(before, 0));
+  assert.throws(() => depositCash(before, -100));
 });

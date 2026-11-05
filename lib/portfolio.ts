@@ -90,3 +90,27 @@ export function applyTransaction(portfolio: Portfolio, input: TransactionInput):
     transactions: [{ ...input, ticker, unitPrice: input.unitPrice, fees, id: `tx-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}` }, ...portfolio.transactions].sort((a, b) => b.date.localeCompare(a.date)),
   };
 }
+
+/** Adiciona saldo em dinheiro ao caixa da carteira e atualiza o histórico consolidado. */
+export function depositCash(portfolio: Portfolio, amount: number): Portfolio {
+  const deposit = roundMoney(amount);
+  if (!Number.isFinite(deposit) || deposit <= 0) {
+    throw new Error('Informe um valor de aporte maior que zero.');
+  }
+  const cash = roundMoney(portfolio.cash + deposit);
+  const metrics = getMetrics(portfolio);
+  const nextWealth = roundMoney(metrics.invested + cash);
+
+  const history = portfolio.history.map((point, index) => {
+    if (index === portfolio.history.length - 1) {
+      return { ...point, portfolio: nextWealth, contributed: roundMoney(point.contributed + deposit) };
+    }
+    return point;
+  });
+
+  return {
+    ...portfolio,
+    cash,
+    history
+  };
+}

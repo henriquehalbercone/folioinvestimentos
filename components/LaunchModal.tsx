@@ -14,9 +14,10 @@ interface LaunchModalProps {
   initialType?: TransactionType;
   onClose: () => void;
   onSave: (input: TransactionInput) => void;
+  onAddCash?: () => void;
 }
 
-export function LaunchModal({ portfolio, initialTicker = '', initialType = 'Compra', onClose, onSave }: LaunchModalProps) {
+export function LaunchModal({ portfolio, initialTicker = '', initialType = 'Compra', onClose, onSave, onAddCash }: LaunchModalProps) {
   const [type, setType] = useState<TransactionType>(initialType);
   const [ticker, setTicker] = useState(initialTicker);
   const [quantity, setQuantity] = useState('');
@@ -95,10 +96,27 @@ export function LaunchModal({ portfolio, initialTicker = '', initialType = 'Comp
       <header className="launch-heading"><span className="launch-icon"><ArrowDownLeft size={23} /></span><button type="button" className="launch-close" aria-label="Fechar novo lançamento" onClick={onClose}><X size={20} /></button><h2 id={`${id}-title`}>Novo lançamento</h2><p id={`${id}-description`}>Cada investimento é um passo para o seu futuro.</p></header>
       <form onSubmit={submit}>
         <div className="launch-type-toggle" role="group" aria-label="Tipo de operação"><button type="button" aria-pressed={type === 'Compra'} className={type === 'Compra' ? 'is-selected' : ''} onClick={() => { setType('Compra'); setError(''); }}><ArrowDownLeft size={17} />Compra</button><button type="button" aria-pressed={type === 'Venda'} className={type === 'Venda' ? 'is-selected' : ''} onClick={() => { setType('Venda'); setError(''); }}><ArrowUpRight size={17} />Venda</button></div>
-        <div className="launch-wallet"><Wallet size={16} /><span>{type === 'Compra' ? 'Saldo disponível em caixa' : 'Quantidade disponível'}</span><strong className="num">{type === 'Compra' ? money(portfolio.cash) : `${number(position?.quantity || 0, 8)} un.`}</strong></div>
+        <div className="launch-wallet">
+          <Wallet size={16} />
+          <span>{type === 'Compra' ? 'Saldo disponível em caixa' : 'Quantidade disponível'}</span>
+          <strong className="num">{type === 'Compra' ? money(portfolio.cash) : `${number(position?.quantity || 0, 8)} un.`}</strong>
+          {type === 'Compra' && onAddCash && (
+            <button
+              type="button"
+              className="add-cash-chip"
+              onClick={() => {
+                onClose();
+                onAddCash();
+              }}
+              title="Adicionar saldo à carteira"
+            >
+              + Adicionar
+            </button>
+          )}
+        </div>
         <label className="launch-field" htmlFor={`${id}-ticker`}>Ativo<input autoComplete="off" ref={tickerRef} id={`${id}-ticker`} list={`${id}-assets`} value={ticker} onChange={e => updateTicker(e.target.value)} placeholder="Digite o código. Ex.: BBAS3" required /><datalist id={`${id}-assets`}>{assetCatalog.map(a => <option key={a.ticker} value={a.ticker}>{a.name}</option>)}</datalist></label>
         {asset && <div className="launch-selected-asset"><AssetLogo asset={asset} size="sm" /><span><strong>{asset.name}</strong><small>{asset.assetClass}</small></span><span className="num">{money(asset.currentPrice)}</span></div>}
-        <div className="launch-form-grid"><label className="launch-field" htmlFor={`${id}-quantity`}>Quantidade<input id={`${id}-quantity`} type="number" inputMode="decimal" min={asset?.assetClass === 'Cripto' ? '0.00000001' : '1'} step={asset?.assetClass === 'Cripto' ? '0.00000001' : '1'} value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="0" required /></label><label className="launch-field" htmlFor={`${id}-price`}>Preço unitário (R$)<input id={`${id}-price`} type="number" inputMode="decimal" min="0.01" step="0.01" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} placeholder="0,00" required /></label><label className="launch-field" htmlFor={`${id}-date`}>Data da operação<input id={`${id}-date`} type="date" max={REFERENCE_DATE} value={operationDate} onChange={e => setOperationDate(e.target.value)} required /></label><label className="launch-field" htmlFor={`${id}-fees`}>Taxas (R$)<input id={`${id}-fees`} type="number" inputMode="decimal" min="0" step="0.01" value={fees} onChange={e => setFees(e.target.value)} placeholder="0,00" required /></label></div>
+        <div className="launch-form-grid"><label className="launch-field" htmlFor={`${id}-quantity`}>Quantidade<input id={`${id}-quantity`} type="number" inputMode="decimal" min={asset?.assetClass === 'Cripto' || asset?.assetClass === 'Criptomoedas' ? '0.00000001' : '0.00000001'} step={asset?.assetClass === 'Cripto' || asset?.assetClass === 'Criptomoedas' ? '0.00000001' : '1'} value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="0" required /></label><label className="launch-field" htmlFor={`${id}-price`}>Preço unitário (R$)<input id={`${id}-price`} type="number" inputMode="decimal" min="0.01" step="0.01" value={unitPrice} onChange={e => setUnitPrice(e.target.value)} placeholder="0,00" required /></label><label className="launch-field" htmlFor={`${id}-date`}>Data da operação<input id={`${id}-date`} type="date" value={operationDate} onChange={e => setOperationDate(e.target.value)} required /></label><label className="launch-field" htmlFor={`${id}-fees`}>Taxas (R$)<input id={`${id}-fees`} type="number" inputMode="decimal" min="0" step="0.01" value={fees} onChange={e => setFees(e.target.value)} placeholder="0,00" required /></label></div>
         <div className="launch-total"><span>Valor total da {type.toLowerCase()}<small>{type === 'Compra' ? 'Inclui as taxas da operação' : 'Valor líquido após as taxas'}</small></span><strong className="num">{money(Math.max(0, total))}</strong></div>
         {error && <div className="launch-error" role="alert"><CircleAlert size={17} /><span>{error}</span></div>}
         <div className="launch-footer"><button type="button" className="button-secondary" onClick={onClose}>Cancelar</button><button type="submit" className="button-primary" disabled={saving}><Check size={17} />{saving ? 'Salvando…' : 'Salvar lançamento'}</button></div>

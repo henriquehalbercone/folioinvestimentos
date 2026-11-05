@@ -245,6 +245,41 @@ export async function saveTransactionToSupabase(
   return await fetchPortfoliosFromSupabase();
 }
 
+/** Adiciona saldo em caixa à carteira no Supabase e reconstrói o estado consolidado. */
+export async function addCashToSupabase(
+  portfolioId: string,
+  amount: number
+): Promise<Portfolio[]> {
+  const deposit = Math.round((amount + Number.EPSILON) * 100) / 100;
+  if (!Number.isFinite(deposit) || deposit <= 0) {
+    throw new Error('Informe um valor de aporte maior que zero.');
+  }
+
+  const { data: pData, error: fetchErr } = await supabase
+    .from('portfolios')
+    .select('cash_balance')
+    .eq('id', portfolioId)
+    .single();
+
+  if (fetchErr) {
+    throw new Error('Falha ao consultar saldo da carteira: ' + fetchErr.message);
+  }
+
+  const currentCash = Number(pData?.cash_balance ?? 0);
+  const newCash = Math.round((currentCash + deposit + Number.EPSILON) * 100) / 100;
+
+  const { error: updateErr } = await supabase
+    .from('portfolios')
+    .update({ cash_balance: newCash, updated_at: new Date().toISOString() })
+    .eq('id', portfolioId);
+
+  if (updateErr) {
+    throw new Error('Falha ao atualizar saldo no Supabase: ' + updateErr.message);
+  }
+
+  return await fetchPortfoliosFromSupabase();
+}
+
 /** Dispara a sincronização de cotações em tempo real via rota /api/sync. */
 export async function syncQuotesFromApi(
   portfolioId?: string
