@@ -4,4 +4,10 @@ out/
 *.tsbuildinfo
 *.tar.gz
 .env*
+*.env
+*.key
+*.pem
+*.token
+credentials.json
+.vercel/
 .openai/*.local.*
