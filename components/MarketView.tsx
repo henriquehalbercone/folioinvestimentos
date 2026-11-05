@@ -6,6 +6,25 @@ import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from 'rec
 import { money, number, percent } from '@/lib/format';
 import './market.css';
 
+interface RankingItem {
+  rank: number;
+  ticker: string;
+  name: string;
+  value: string;
+  color: string;
+}
+
+interface RankingCardData {
+  title: string;
+  items: RankingItem[];
+}
+
+interface CategoryRankings {
+  card1: RankingCardData;
+  card2: RankingCardData;
+  card3: RankingCardData;
+}
+
 interface MarketData {
   ibovespa: {
     points: number;
@@ -13,6 +32,7 @@ interface MarketData {
     previousClose: number;
     open: number;
     history: Array<{ time: string; value: number }>;
+    histories?: Record<string, Array<{ time: string; value: number }>>;
   };
   ifix: {
     points: number;
@@ -41,10 +61,16 @@ interface MarketData {
     dy12m: string;
     valorizacao: string;
   }>;
-  rankings: {
-    dividendYield: Array<{ rank: number; ticker: string; name: string; value: string; color: string }>;
-    marketCap: Array<{ rank: number; ticker: string; name: string; value: string; color: string }>;
-    revenue: Array<{ rank: number; ticker: string; name: string; value: string; color: string }>;
+  rankings?: {
+    dividendYield: RankingItem[];
+    marketCap: RankingItem[];
+    revenue: RankingItem[];
+  };
+  rankingsByCategory?: {
+    'Ações': CategoryRankings;
+    'FIIs': CategoryRankings;
+    'Stocks': CategoryRankings;
+    'Criptomoedas': CategoryRankings;
   };
   schedule: {
     times: string[];
@@ -94,6 +120,21 @@ export function MarketView() {
   const ibov = data.ibovespa;
   const isIbovPos = (ibov?.changePercent ?? 0) >= 0;
 
+  // Gráfico do Ibovespa para o período selecionado
+  const currentHistory = ibov.histories?.[ibovPeriod] ?? ibov.history ?? [];
+  const firstVal = currentHistory[0]?.value ?? ibov.open;
+  const lastVal = currentHistory[currentHistory.length - 1]?.value ?? ibov.points;
+  const periodDiff = lastVal - firstVal;
+  const periodPercent = firstVal > 0 ? (periodDiff / firstVal) * 100 : 0;
+  const isPeriodPos = ibovPeriod === '1D' ? isIbovPos : periodPercent >= 0;
+
+  // Rankings específicos da aba selecionada
+  const currentCategoryRankings = data.rankingsByCategory?.[activeTab] ?? {
+    card1: { title: 'Maiores Dividend Yield', items: data.rankings?.dividendYield || [] },
+    card2: { title: 'Maiores Valor de Mercado', items: data.rankings?.marketCap || [] },
+    card3: { title: 'Maiores Receitas', items: data.rankings?.revenue || [] }
+  };
+
   return (
     <div className="market-view">
       {/* Banner Superior com Horários e Botão de Sincronização */}
@@ -101,10 +142,10 @@ export function MarketView() {
         <div className="market-header-info">
           <h2>
             <TrendingUp size={20} style={{ color: '#635bdb' }} />
-            Radar do Mercado B3 & Cotações Reais
+            Radar do Mercado & Cotações Reais
           </h2>
           <p>
-            Painel consolidado no padrão <strong>Investidor10</strong> com índices oficiais, ações, FIIs, câmbio e criptomoedas.
+            Painel consolidado no padrão <strong>Investidor10</strong> com índices oficiais, Ações, FIIs, Stocks, Câmbio e Criptomoedas.
           </p>
         </div>
 
@@ -133,16 +174,16 @@ export function MarketView() {
           <div className="market-panel-title">
             <h3>
               <Landmark size={16} style={{ color: '#635bdb' }} />
-              Ibovespa
+              Ibovespa ({ibovPeriod})
             </h3>
             <small>Atualizado às {lastSyncLabel}</small>
           </div>
 
           <div className="ibov-points-row">
             <span className="ibov-points num">{number(ibov.points, 2)}</span>
-            <span className={`market-badge-return ${isIbovPos ? 'is-pos' : 'is-neg'}`}>
-              {isIbovPos ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
-              {percent(ibov.changePercent, true)}
+            <span className={`market-badge-return ${isPeriodPos ? 'is-pos' : 'is-neg'}`}>
+              {isPeriodPos ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+              {percent(ibovPeriod === '1D' ? ibov.changePercent : periodPercent, true)}
             </span>
           </div>
 
@@ -164,9 +205,9 @@ export function MarketView() {
             ))}
           </div>
 
-          <div className="ibov-chart-wrap" role="img" aria-label="Gráfico do Ibovespa">
+          <div className="ibov-chart-wrap" role="img" aria-label={`Gráfico do Ibovespa no período ${ibovPeriod}`}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={ibov.history} margin={{ top: 8, right: 8, bottom: 0, left: -22 }}>
+              <LineChart data={currentHistory} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
                 <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
                 <YAxis domain={['auto', 'auto']} tick={{ fontSize: 9, fill: '#94a3b8' }} axisLine={false} tickLine={false} width={45} tickFormatter={v => `${Math.round(v / 1000)}k`} />
                 <Tooltip
@@ -176,9 +217,10 @@ export function MarketView() {
                 <Line
                   type="monotone"
                   dataKey="value"
-                  stroke={isIbovPos ? '#10b981' : '#f43f5e'}
+                  stroke={isPeriodPos ? '#10b981' : '#f43f5e'}
                   strokeWidth={2.2}
                   dot={false}
+                  isAnimationActive={false}
                 />
               </LineChart>
             </ResponsiveContainer>
@@ -418,9 +460,9 @@ export function MarketView() {
           <div>
             <h3>
               <Trophy size={16} style={{ color: '#eab308' }} />
-              Rankings de Ativos
+              Rankings de Ativos · {activeTab}
             </h3>
-            <small>Compare os líderes de mercado por métricas fundamentais</small>
+            <small>Compare os líderes de mercado em {activeTab} por métricas fundamentais</small>
           </div>
           <div className="rankings-toolbar">
             {(['Ações', 'FIIs', 'Stocks', 'Criptomoedas'] as const).map(tab => (
@@ -437,10 +479,10 @@ export function MarketView() {
         </div>
 
         <div className="rankings-cards-grid">
-          {/* Maiores Dividend Yield */}
+          {/* Card 1 */}
           <div className="ranking-card">
-            <h4>Maiores Dividend Yield</h4>
-            {data.rankings.dividendYield.map(item => (
+            <h4>{currentCategoryRankings.card1.title}</h4>
+            {currentCategoryRankings.card1.items.map(item => (
               <div className="ranking-item" key={item.ticker}>
                 <span className="ranking-rank">#{item.rank}</span>
                 <div className="ranking-details">
@@ -457,10 +499,10 @@ export function MarketView() {
             ))}
           </div>
 
-          {/* Maiores Valor de Mercado */}
+          {/* Card 2 */}
           <div className="ranking-card">
-            <h4>Maiores Valor de Mercado</h4>
-            {data.rankings.marketCap.map(item => (
+            <h4>{currentCategoryRankings.card2.title}</h4>
+            {currentCategoryRankings.card2.items.map(item => (
               <div className="ranking-item" key={item.ticker}>
                 <span className="ranking-rank">#{item.rank}</span>
                 <div className="ranking-details">
@@ -477,10 +519,10 @@ export function MarketView() {
             ))}
           </div>
 
-          {/* Maiores Receitas */}
+          {/* Card 3 */}
           <div className="ranking-card">
-            <h4>Maiores Receitas</h4>
-            {data.rankings.revenue.map(item => (
+            <h4>{currentCategoryRankings.card3.title}</h4>
+            {currentCategoryRankings.card3.items.map(item => (
               <div className="ranking-item" key={item.ticker}>
                 <span className="ranking-rank">#{item.rank}</span>
                 <div className="ranking-details">
@@ -503,4 +545,3 @@ export function MarketView() {
 }
 
 export default MarketView;
-

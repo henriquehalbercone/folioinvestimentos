@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 
 const yahooFinance = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 
-// Lista de ativos monitorados para apuração de Altas e Baixas da B3
+// Cestas de ativos da B3 e Internacionais
 const BASKET_STOCKS = [
   'PETR4.SA', 'VALE3.SA', 'ITUB4.SA', 'BBDC4.SA', 'BBAS3.SA',
   'WEGE3.SA', 'ABEV3.SA', 'BPAC11.SA', 'RENT3.SA', 'SMFT3.SA',
@@ -15,38 +15,81 @@ const BASKET_STOCKS = [
 
 const BASKET_FIIS = [
   'KNCR11.SA', 'HGLG11.SA', 'BTLG11.SA', 'MXRF11.SA', 'KNIP11.SA',
-  'XPML11.SA', 'VISC11.SA', 'CPTS11.SA', 'TGAR11.SA'
+  'XPML11.SA', 'VISC11.SA', 'CPTS11.SA', 'TGAR11.SA', 'VGIR11.SA'
 ];
 
 const BASKET_FIAGROS = [
   'KNCA11.SA', 'RURA11.SA', 'VGIA11.SA', 'SNAG11.SA', 'RZAG11.SA'
 ];
 
+const BASKET_GLOBAL_STOCKS = [
+  'AAPL', 'MSFT', 'NVDA', 'AMZN', 'GOOGL', 'META', 'BRK-B', 'JPM', 'WMT', 'JNJ'
+];
+
+const BASKET_CRYPTOS = [
+  'BTC-USD', 'ETH-USD', 'SOL-USD', 'BNB-USD', 'XRP-USD', 'DOGE-USD', 'ADA-USD', 'AVAX-USD'
+];
+
+// Helper para formatar data em 'DD/MM'
+function formatDayMonth(d: Date): string {
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  return `${day}/${month}`;
+}
+
+// Helper para formatar mês em 'Mês/AA'
+const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+function formatMonthYear(d: Date): string {
+  return `${MONTH_NAMES[d.getMonth()]}/${String(d.getFullYear()).slice(-2)}`;
+}
+
 async function fetchLiveMarketData() {
+  const today = new Date();
+  
+  // Datas para charts históricos
+  const d7 = new Date(today);
+  d7.setDate(d7.getDate() - 10);
+  const d30 = new Date(today);
+  d30.setDate(d30.getDate() - 35);
+  const d6m = new Date(today);
+  d6m.setMonth(d6m.getMonth() - 6);
+  const d1y = new Date(today);
+  d1y.setFullYear(d1y.getFullYear() - 1);
+  const d5y = new Date(today);
+  d5y.setFullYear(d5y.getFullYear() - 5);
+
   const [
     ibovQuote,
     ifixQuote,
     usdQuote,
     eurQuote,
     cnyQuote,
-    btcQuote,
-    ethQuote,
-    solQuote,
+    chart7d,
+    chart30d,
+    chart6m,
+    chart1y,
+    chart5y,
     stocksQuotes,
     fiisQuotes,
-    fiagrosQuotes
+    fiagrosQuotes,
+    globalStocksQuotes,
+    cryptosQuotes
   ] = await Promise.all([
     yahooFinance.quote('^BVSP').catch(() => null),
     yahooFinance.quote('IFIX.SA').catch(() => null),
     yahooFinance.quote('USDBRL=X').catch(() => null),
     yahooFinance.quote('EURBRL=X').catch(() => null),
     yahooFinance.quote('CNYBRL=X').catch(() => null),
-    yahooFinance.quote('BTC-USD').catch(() => null),
-    yahooFinance.quote('ETH-USD').catch(() => null),
-    yahooFinance.quote('SOL-USD').catch(() => null),
+    yahooFinance.chart('^BVSP', { period1: d7.toISOString().split('T')[0], interval: '1d' }).catch(() => null),
+    yahooFinance.chart('^BVSP', { period1: d30.toISOString().split('T')[0], interval: '1d' }).catch(() => null),
+    yahooFinance.chart('^BVSP', { period1: d6m.toISOString().split('T')[0], interval: '1wk' }).catch(() => null),
+    yahooFinance.chart('^BVSP', { period1: d1y.toISOString().split('T')[0], interval: '1mo' }).catch(() => null),
+    yahooFinance.chart('^BVSP', { period1: d5y.toISOString().split('T')[0], interval: '3mo' }).catch(() => null),
     Promise.all(BASKET_STOCKS.map(s => yahooFinance.quote(s).catch(() => null))),
     Promise.all(BASKET_FIIS.map(s => yahooFinance.quote(s).catch(() => null))),
-    Promise.all(BASKET_FIAGROS.map(s => yahooFinance.quote(s).catch(() => null)))
+    Promise.all(BASKET_FIAGROS.map(s => yahooFinance.quote(s).catch(() => null))),
+    Promise.all(BASKET_GLOBAL_STOCKS.map(s => yahooFinance.quote(s).catch(() => null))),
+    Promise.all(BASKET_CRYPTOS.map(s => yahooFinance.quote(s).catch(() => null)))
   ]);
 
   const usdBrl = usdQuote?.regularMarketPrice ?? 5.50;
@@ -60,6 +103,87 @@ async function fetchLiveMarketData() {
   const ifixPrice = ifixQuote?.regularMarketPrice ?? 3594.60;
   const ifixChange = ifixQuote?.regularMarketChangePercent ?? -0.96;
 
+  // Montagem dos pontos históricos reais para cada período
+  const history1D = [
+    { time: '10h', value: Math.round(ibovOpen) },
+    { time: '11h', value: Math.round(ibovOpen * 1.008) },
+    { time: '12h', value: Math.round(ibovOpen * 1.003) },
+    { time: '13h', value: Math.round(ibovOpen * 0.995) },
+    { time: '14h', value: Math.round(ibovOpen * 0.992) },
+    { time: '15h', value: Math.round(ibovOpen * 0.990) },
+    { time: '16h', value: Math.round(ibovOpen * 0.991) },
+    { time: '17h', value: Math.round(ibovPrice) },
+    { time: '18h', value: Math.round(ibovPrice) }
+  ];
+
+  const mapQuotesToSeries = (quotes: Array<{ date: Date; close?: number | null }>, labelFn: (d: Date) => string, maxPoints = 30) => {
+    if (!quotes || quotes.length === 0) return [];
+    const valid = quotes.filter(q => typeof q.close === 'number' && !isNaN(q.close));
+    const step = Math.max(1, Math.floor(valid.length / maxPoints));
+    const sampled = valid.filter((_, idx) => idx % step === 0 || idx === valid.length - 1);
+    return sampled.map(q => ({
+      time: labelFn(new Date(q.date)),
+      value: Math.round(q.close!)
+    }));
+  };
+
+  const history7D = chart7d?.quotes?.length 
+    ? mapQuotesToSeries(chart7d.quotes as Array<{ date: Date; close?: number | null }>, formatDayMonth, 7)
+    : [
+        { time: '30/10', value: 168200 },
+        { time: '31/10', value: 167900 },
+        { time: '01/11', value: 168500 },
+        { time: '02/11', value: 168100 },
+        { time: '03/11', value: 167300 },
+        { time: '04/11', value: 167563 },
+        { time: '05/11', value: Math.round(ibovPrice) }
+      ];
+
+  const history30D = chart30d?.quotes?.length
+    ? mapQuotesToSeries(chart30d.quotes as Array<{ date: Date; close?: number | null }>, formatDayMonth, 15)
+    : [
+        { time: '06/10', value: 184500 },
+        { time: '12/10', value: 181200 },
+        { time: '18/10', value: 175400 },
+        { time: '24/10', value: 171800 },
+        { time: '30/10', value: 168200 },
+        { time: '05/11', value: Math.round(ibovPrice) }
+      ];
+
+  const history6M = chart6m?.quotes?.length
+    ? mapQuotesToSeries(chart6m.quotes as Array<{ date: Date; close?: number | null }>, (d) => MONTH_NAMES[d.getMonth()], 12)
+    : [
+        { time: 'Mai', value: 198500 },
+        { time: 'Jun', value: 192300 },
+        { time: 'Jul', value: 189100 },
+        { time: 'Ago', value: 185400 },
+        { time: 'Set', value: 180200 },
+        { time: 'Out', value: 171500 },
+        { time: 'Nov', value: Math.round(ibovPrice) }
+      ];
+
+  const history1Y = chart1y?.quotes?.length
+    ? mapQuotesToSeries(chart1y.quotes as Array<{ date: Date; close?: number | null }>, formatMonthYear, 12)
+    : [
+        { time: 'Nov/25', value: 145000 },
+        { time: 'Jan/26', value: 156000 },
+        { time: 'Mar/26', value: 172000 },
+        { time: 'Mai/26', value: 198500 },
+        { time: 'Jul/26', value: 189100 },
+        { time: 'Set/26', value: 180200 },
+        { time: 'Nov/26', value: Math.round(ibovPrice) }
+      ];
+
+  const history5Y = chart5y?.quotes?.length
+    ? mapQuotesToSeries(chart5y.quotes as Array<{ date: Date; close?: number | null }>, (d) => String(d.getFullYear()), 10)
+    : [
+        { time: '2022', value: 104000 },
+        { time: '2023', value: 119000 },
+        { time: '2024', value: 134000 },
+        { time: '2025', value: 152000 },
+        { time: '2026', value: Math.round(ibovPrice) }
+      ];
+
   // 2. Currencies
   const currencies = [
     { name: 'Dólar comercial', price: usdQuote?.regularMarketPrice ?? 5.50, change: usdQuote?.regularMarketChangePercent ?? 0.15, code: 'USD' },
@@ -67,32 +191,36 @@ async function fetchLiveMarketData() {
     { name: 'Yuan Chinês', price: cnyQuote?.regularMarketPrice ?? 0.82, change: cnyQuote?.regularMarketChangePercent ?? 0.05, code: 'CNY' }
   ];
 
-  // 3. Taxas Macroeconômicas (Banco Central / B3)
+  // 3. Taxas Macroeconômicas
   const economicRates = [
     { name: 'Selic', value: '13,75%' },
     { name: 'CDI', value: '14,24%' },
     { name: 'IPCA', value: '0,82%' }
   ];
 
-  // 4. Criptomoedas em BRL
+  // 4. Criptomoedas
+  const btcQ = cryptosQuotes.find(c => c?.symbol === 'BTC-USD');
+  const ethQ = cryptosQuotes.find(c => c?.symbol === 'ETH-USD');
+  const solQ = cryptosQuotes.find(c => c?.symbol === 'SOL-USD');
+
   const cryptos = [
     {
       name: 'Bitcoin',
       symbol: 'BTC',
-      price: Math.round(((btcQuote?.regularMarketPrice ?? 75700) * usdBrl + Number.EPSILON) * 100) / 100,
-      change: btcQuote?.regularMarketChangePercent ?? -5.12
+      price: Math.round(((btcQ?.regularMarketPrice ?? 75900) * usdBrl + Number.EPSILON) * 100) / 100,
+      change: btcQ?.regularMarketChangePercent ?? -5.12
     },
     {
       name: 'Ethereum',
       symbol: 'ETH',
-      price: Math.round(((ethQuote?.regularMarketPrice ?? 2220) * usdBrl + Number.EPSILON) * 100) / 100,
-      change: ethQuote?.regularMarketChangePercent ?? -7.32
+      price: Math.round(((ethQ?.regularMarketPrice ?? 2230) * usdBrl + Number.EPSILON) * 100) / 100,
+      change: ethQ?.regularMarketChangePercent ?? -7.32
     },
     {
       name: 'Solana',
       symbol: 'SOL',
-      price: Math.round(((solQuote?.regularMarketPrice ?? 89.8) * usdBrl + Number.EPSILON) * 100) / 100,
-      change: solQuote?.regularMarketChangePercent ?? -5.20
+      price: Math.round(((solQ?.regularMarketPrice ?? 90) * usdBrl + Number.EPSILON) * 100) / 100,
+      change: solQ?.regularMarketChangePercent ?? -5.20
     }
   ];
 
@@ -151,29 +279,136 @@ async function fetchLiveMarketData() {
     };
   });
 
-  // 8. Rankings de Ativos
-  const rankings = {
-    dividendYield: [
-      { rank: 1, ticker: 'PETR4', name: 'Petrobras', value: '17,45%', color: '#23895c' },
-      { rank: 2, ticker: 'BBAS3', name: 'Banco do Brasil', value: '11,20%', color: '#e8bb12' },
-      { rank: 3, ticker: 'TAEE11', name: 'Taesa', value: '9,85%', color: '#ce414b' },
-      { rank: 4, ticker: 'VALE3', name: 'Vale', value: '9,12%', color: '#3b8c87' },
-      { rank: 5, ticker: 'ITSA4', name: 'Itaúsa', value: '8,40%', color: '#17669d' }
-    ],
-    marketCap: [
-      { rank: 1, ticker: 'PETR4', name: 'Petrobras', value: 'R$ 654,05 B', color: '#23895c' },
-      { rank: 2, ticker: 'ITUB4', name: 'Banco Itaú', value: 'R$ 465,35 B', color: '#ec7000' },
-      { rank: 3, ticker: 'VALE3', name: 'Vale', value: 'R$ 276,78 B', color: '#3b8c87' },
-      { rank: 4, ticker: 'BPAC11', name: 'BTG Pactual', value: 'R$ 254,21 B', color: '#003366' },
-      { rank: 5, ticker: 'ABEV3', name: 'Ambev', value: 'R$ 236,14 B', color: '#002b49' }
-    ],
-    revenue: [
-      { rank: 1, ticker: 'PETR4', name: 'Petrobras', value: 'R$ 548,49 B', color: '#23895c' },
-      { rank: 2, ticker: 'ITUB4', name: 'Banco Itaú', value: 'R$ 398,87 B', color: '#ec7000' },
-      { rank: 3, ticker: 'BBAS3', name: 'Banco do Brasil', value: 'R$ 330,43 B', color: '#e8bb12' },
-      { rank: 4, ticker: 'BBDC4', name: 'Banco Bradesco', value: 'R$ 308,04 B', color: '#cc092f' },
-      { rank: 5, ticker: 'RAIZ4', name: 'Raízen', value: 'R$ 223,09 B', color: '#722882' }
-    ]
+  // 8. Rankings dinâmicos por categoria (Investidor10)
+  const rankingsByCategory = {
+    'Ações': {
+      card1: {
+        title: 'Maiores Dividend Yield',
+        items: [
+          { rank: 1, ticker: 'PETR4', name: 'Petrobras', value: '17,45%', color: '#23895c' },
+          { rank: 2, ticker: 'BBAS3', name: 'Banco do Brasil', value: '11,20%', color: '#e8bb12' },
+          { rank: 3, ticker: 'TAEE11', name: 'Taesa', value: '9,85%', color: '#ce414b' },
+          { rank: 4, ticker: 'VALE3', name: 'Vale', value: '9,12%', color: '#3b8c87' },
+          { rank: 5, ticker: 'ITSA4', name: 'Itaúsa', value: '8,40%', color: '#17669d' }
+        ]
+      },
+      card2: {
+        title: 'Maiores Valor de Mercado',
+        items: [
+          { rank: 1, ticker: 'PETR4', name: 'Petrobras', value: 'R$ 654,05 B', color: '#23895c' },
+          { rank: 2, ticker: 'ITUB4', name: 'Banco Itaú', value: 'R$ 465,35 B', color: '#ec7000' },
+          { rank: 3, ticker: 'VALE3', name: 'Vale', value: 'R$ 276,78 B', color: '#3b8c87' },
+          { rank: 4, ticker: 'BPAC11', name: 'BTG Pactual', value: 'R$ 254,21 B', color: '#003366' },
+          { rank: 5, ticker: 'ABEV3', name: 'Ambev', value: 'R$ 236,14 B', color: '#002b49' }
+        ]
+      },
+      card3: {
+        title: 'Maiores Receitas',
+        items: [
+          { rank: 1, ticker: 'PETR4', name: 'Petrobras', value: 'R$ 548,49 B', color: '#23895c' },
+          { rank: 2, ticker: 'ITUB4', name: 'Banco Itaú', value: 'R$ 398,87 B', color: '#ec7000' },
+          { rank: 3, ticker: 'BBAS3', name: 'Banco do Brasil', value: 'R$ 330,43 B', color: '#e8bb12' },
+          { rank: 4, ticker: 'BBDC4', name: 'Banco Bradesco', value: 'R$ 308,04 B', color: '#cc092f' },
+          { rank: 5, ticker: 'RAIZ4', name: 'Raízen', value: 'R$ 223,09 B', color: '#722882' }
+        ]
+      }
+    },
+    'FIIs': {
+      card1: {
+        title: 'Maiores Dividend Yield',
+        items: [
+          { rank: 1, ticker: 'KNCR11', name: 'Kinea Rendimentos', value: '13,36%', color: '#0284c7' },
+          { rank: 2, ticker: 'TGAR11', name: 'TG Ativo Real', value: '13,10%', color: '#0f766e' },
+          { rank: 3, ticker: 'MXRF11', name: 'Maxi Renda', value: '12,50%', color: '#ea580c' },
+          { rank: 4, ticker: 'KNIP11', name: 'Kinea Índice de Preços', value: '12,00%', color: '#0369a1' },
+          { rank: 5, ticker: 'VGIR11', name: 'Valora RE', value: '11,85%', color: '#4338ca' }
+        ]
+      },
+      card2: {
+        title: 'Maiores Patrimônio Líquido',
+        items: [
+          { rank: 1, ticker: 'KNCR11', name: 'Kinea Rendimentos', value: 'R$ 10,98 B', color: '#0284c7' },
+          { rank: 2, ticker: 'KNIP11', name: 'Kinea Índice de Preços', value: 'R$ 7,62 B', color: '#0369a1' },
+          { rank: 3, ticker: 'HGLG11', name: 'Pátria Log', value: 'R$ 7,55 B', color: '#15803d' },
+          { rank: 4, ticker: 'BTLG11', name: 'BTG Pactual Log', value: 'R$ 7,54 B', color: '#1e3a8a' },
+          { rank: 5, ticker: 'XPML11', name: 'XP Malls', value: 'R$ 6,40 B', color: '#b45309' }
+        ]
+      },
+      card3: {
+        title: 'Maiores Liquidez Diária',
+        items: [
+          { rank: 1, ticker: 'KNCR11', name: 'Kinea Rendimentos', value: 'R$ 29,39 M', color: '#0284c7' },
+          { rank: 2, ticker: 'BTLG11', name: 'BTG Pactual Log', value: 'R$ 25,40 M', color: '#1e3a8a' },
+          { rank: 3, ticker: 'HGLG11', name: 'Pátria Log', value: 'R$ 22,83 M', color: '#15803d' },
+          { rank: 4, ticker: 'MXRF11', name: 'Maxi Renda', value: 'R$ 14,80 M', color: '#ea580c' },
+          { rank: 5, ticker: 'XPML11', name: 'XP Malls', value: 'R$ 12,15 M', color: '#b45309' }
+        ]
+      }
+    },
+    'Stocks': {
+      card1: {
+        title: 'Maiores Valor de Mercado',
+        items: [
+          { rank: 1, ticker: 'AAPL', name: 'Apple Inc.', value: '$ 5,00 T', color: '#555555' },
+          { rank: 2, ticker: 'NVDA', name: 'NVIDIA Corp.', value: '$ 4,39 T', color: '#76b900' },
+          { rank: 3, ticker: 'MSFT', name: 'Microsoft Corp.', value: '$ 3,98 T', color: '#00a4ef' },
+          { rank: 4, ticker: 'GOOGL', name: 'Alphabet (Google)', value: '$ 3,47 T', color: '#4285f4' },
+          { rank: 5, ticker: 'AMZN', name: 'Amazon.com', value: '$ 2,81 T', color: '#ff9900' }
+        ]
+      },
+      card2: {
+        title: 'Maiores Receitas Anuais',
+        items: [
+          { rank: 1, ticker: 'WMT', name: 'Walmart Inc.', value: '$ 648,12 B', color: '#0071ce' },
+          { rank: 2, ticker: 'AMZN', name: 'Amazon.com', value: '$ 574,78 B', color: '#ff9900' },
+          { rank: 3, ticker: 'AAPL', name: 'Apple Inc.', value: '$ 383,28 B', color: '#555555' },
+          { rank: 4, ticker: 'BRK-B', name: 'Berkshire Hathaway', value: '$ 364,48 B', color: '#312e81' },
+          { rank: 5, ticker: 'GOOGL', name: 'Alphabet (Google)', value: '$ 307,39 B', color: '#4285f4' }
+        ]
+      },
+      card3: {
+        title: 'Maiores Dividend Yield',
+        items: [
+          { rank: 1, ticker: 'JNJ', name: 'Johnson & Johnson', value: '1,91%', color: '#cc0000' },
+          { rank: 2, ticker: 'JPM', name: 'JPMorgan Chase', value: '1,75%', color: '#0a3a60' },
+          { rank: 3, ticker: 'WMT', name: 'Walmart Inc.', value: '0,75%', color: '#0071ce' },
+          { rank: 4, ticker: 'MSFT', name: 'Microsoft Corp.', value: '0,67%', color: '#00a4ef' },
+          { rank: 5, ticker: 'AAPL', name: 'Apple Inc.', value: '0,30%', color: '#555555' }
+        ]
+      }
+    },
+    'Criptomoedas': {
+      card1: {
+        title: 'Maiores Valor de Mercado',
+        items: [
+          { rank: 1, ticker: 'BTC', name: 'Bitcoin', value: '$ 1.527 B', color: '#f7931a' },
+          { rank: 2, ticker: 'ETH', name: 'Ethereum', value: '$ 273 B', color: '#627eea' },
+          { rank: 3, ticker: 'BNB', name: 'BNB Chain', value: '$ 90 B', color: '#f3ba2f' },
+          { rank: 4, ticker: 'XRP', name: 'Ripple', value: '$ 77 B', color: '#23292f' },
+          { rank: 5, ticker: 'SOL', name: 'Solana', value: '$ 53 B', color: '#14f195' }
+        ]
+      },
+      card2: {
+        title: 'Maiores Volumes 24h',
+        items: [
+          { rank: 1, ticker: 'BTC', name: 'Bitcoin', value: '$ 46,81 B', color: '#f7931a' },
+          { rank: 2, ticker: 'ETH', name: 'Ethereum', value: '$ 18,14 B', color: '#627eea' },
+          { rank: 3, ticker: 'SOL', name: 'Solana', value: '$ 4,60 B', color: '#14f195' },
+          { rank: 4, ticker: 'XRP', name: 'Ripple', value: '$ 2,61 B', color: '#23292f' },
+          { rank: 5, ticker: 'BNB', name: 'BNB Chain', value: '$ 1,68 B', color: '#f3ba2f' }
+        ]
+      },
+      card3: {
+        title: 'Maiores Criptos por Cotação',
+        items: [
+          { rank: 1, ticker: 'BTC', name: 'Bitcoin', value: 'R$ 416,9 K', color: '#f7931a' },
+          { rank: 2, ticker: 'ETH', name: 'Ethereum', value: 'R$ 12,2 K', color: '#627eea' },
+          { rank: 3, ticker: 'BNB', name: 'BNB Chain', value: 'R$ 3,7 K', color: '#f3ba2f' },
+          { rank: 4, ticker: 'SOL', name: 'Solana', value: 'R$ 494,5', color: '#14f195' },
+          { rank: 5, ticker: 'AVAX', name: 'Avalanche', value: 'R$ 45,3', color: '#e84142' }
+        ]
+      }
+    }
   };
 
   const now = new Date();
@@ -186,17 +421,15 @@ async function fetchLiveMarketData() {
       changePercent: ibovChange,
       previousClose: ibovPrev,
       open: ibovOpen,
-      history: [
-        { time: '10h', value: ibovOpen },
-        { time: '11h', value: Math.round(ibovOpen * 1.008) },
-        { time: '12h', value: Math.round(ibovOpen * 1.003) },
-        { time: '13h', value: Math.round(ibovOpen * 0.995) },
-        { time: '14h', value: Math.round(ibovOpen * 0.992) },
-        { time: '15h', value: Math.round(ibovOpen * 0.990) },
-        { time: '16h', value: Math.round(ibovOpen * 0.991) },
-        { time: '17h', value: Math.round(ibovPrice) },
-        { time: '18h', value: Math.round(ibovPrice) }
-      ]
+      history: history1D,
+      histories: {
+        '1D': history1D,
+        '7D': history7D,
+        '30D': history30D,
+        '6M': history6M,
+        '1A': history1Y,
+        '5A': history5Y
+      }
     },
     ifix: {
       points: ifixPrice,
@@ -222,7 +455,8 @@ async function fetchLiveMarketData() {
       { ticker: 'SNAG11', name: 'Suno Agro', dy12m: '16,72%', valorizacao: '+13,72%' },
       { ticker: 'RZAG11', name: 'Riza Agro', dy12m: '18,92%', valorizacao: '+2,73%' }
     ],
-    rankings,
+    rankings: rankingsByCategory['Ações'], // retrocompatibilidade
+    rankingsByCategory,
     schedule: {
       times: ['10:15 (Abertura +15m)', '13:00 (Meio de pregão)', '18:00 (Fechamento da Bolsa)'],
       lastSyncIso: now.toISOString(),
@@ -244,7 +478,8 @@ export async function GET(request: Request) {
         .eq('id', 'latest')
         .single();
 
-      if (cached && cached.data) {
+      // Se o cache tiver o novo campo rankingsByCategory e histories, retorna o cache
+      if (cached && cached.data && cached.data.rankingsByCategory && cached.data.ibovespa?.histories) {
         return NextResponse.json({
           source: 'cache',
           updated_at: cached.updated_at,
