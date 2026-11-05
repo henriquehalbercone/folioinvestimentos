@@ -1,0 +1,12 @@
+{
+    "schema_version": 2,
+    "commit": "c1511b136d0348f13b21b2927f33180f47640da2",
+    "indexed_at": "2026-11-05T00:13:25Z",
+    "project": "folio-investimentos",
+    "nodes": 164,
+    "edges": 514,
+    "original_size": 2228224,
+    "compressed_size": 264573,
+    "compression_level": 9,
+    "reconcile_basis": "git-clean-head"
+}
